@@ -921,7 +921,12 @@ function setupDatabase(customSs) {
     sheetConfig.setColumnWidth(4, 280);
 
     const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "GMT+7", "dd/MM/yyyy HH:mm:ss");
+    let activeWebAppUrl = "";
+    try {
+      activeWebAppUrl = ScriptApp.getService().getUrl() || "";
+    } catch (e) {}
     const initialConfigs = [
+      ["appsScriptUrl", activeWebAppUrl, "Integrasi API", "URL Web App Google Apps Script untuk sinkronisasi database & Google Drive", now, "Sistem Inisial"],
       ["nomorBaruMulaiDari", "367", "Penomoran", "Nomor urut surat baru mulai dari (Sheet Keluar26)", now, "Sistem Inisial"],
       ["kodeUnit", "6100", "Organisasi", "Kode unit kerja BPS Provinsi Kalimantan Barat", now, "Sistem Inisial"],
       ["whatsappAdmin", "6281253817688", "Bantuan", "Nomor WhatsApp admin layanan persuratan", now, "Sistem Inisial"],
@@ -2775,6 +2780,54 @@ export function normalizeAppsScriptUrl(rawUrl?: string): string {
 }
 
 /**
+ * Validasi format dasar URL Web App Google Apps Script
+ */
+export function isValidAppsScriptUrl(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const clean = normalizeAppsScriptUrl(rawUrl);
+  return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/i.test(clean);
+}
+
+/**
+ * Membaca langsung URL Apps Script terbaru dari Sheet "Pengaturan" di Google Spreadsheet
+ * (menggunakan Google Visualization API sebagai bootstrap/fallback bila URL lokal kosong atau kedaluwarsa)
+ */
+export async function fetchAppsScriptUrlFromPublicSheet(spreadsheetId: string): Promise<string | null> {
+  const cleanId = (spreadsheetId || '').trim();
+  if (!cleanId) return null;
+
+  try {
+    const gvizUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+      cleanId
+    )}/gviz/tq?tqx=out:json&sheet=Pengaturan&t=${Date.now()}`;
+    const res = await fetch(gvizUrl, { method: 'GET', cache: 'no-cache' });
+    if (!res.ok) return null;
+
+    const text = await res.text();
+    const startIdx = text.indexOf('{');
+    const endIdx = text.lastIndexOf('}');
+    if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) return null;
+
+    const json = JSON.parse(text.slice(startIdx, endIdx + 1));
+    const rows = json?.table?.rows;
+    if (!Array.isArray(rows)) return null;
+
+    for (const row of rows) {
+      const cells = row?.c;
+      if (!Array.isArray(cells) || cells.length < 2) continue;
+      const key = String(cells[0]?.v ?? '').trim();
+      const val = String(cells[1]?.v ?? '').trim();
+      if (key === 'appsScriptUrl' && isValidAppsScriptUrl(val)) {
+        return normalizeAppsScriptUrl(val);
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Format pesan diagnostik ramah jika terjadi Failed to fetch (CORS/Deployment issue di Vercel)
  */
 function formatFetchErrorMessage(err: any, url: string): string {
@@ -2927,18 +2980,23 @@ export async function fetchSpreadsheetData(
   error?: string;
 }> {
   const rawUrl = config.appsScriptUrl;
-  if (!rawUrl) {
+  const ssId = config.spreadsheetId;
+  if (!rawUrl && !ssId) {
     return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
   }
-  const cleanUrl = normalizeAppsScriptUrl(rawUrl);
-  const ssId = config.spreadsheetId;
+  const cleanUrl = rawUrl ? normalizeAppsScriptUrl(rawUrl) : '';
 
-  const parseDataResponse = (json: any) => {
+  const parseDataResponse = (json: any, discoveredUrl?: string) => {
     let remoteConfig: Partial<AppConfig> | undefined;
     let referensiData: Partial<ReferensiPedomanData> | undefined;
     if (json.configData && typeof json.configData === 'object') {
       const c = json.configData;
       const cleanRemote: Partial<AppConfig> = {};
+      if (c.appsScriptUrl && isValidAppsScriptUrl(String(c.appsScriptUrl))) {
+        cleanRemote.appsScriptUrl = normalizeAppsScriptUrl(String(c.appsScriptUrl));
+      } else if (discoveredUrl && isValidAppsScriptUrl(discoveredUrl)) {
+        cleanRemote.appsScriptUrl = normalizeAppsScriptUrl(discoveredUrl);
+      }
       if (c.nomorBaruMulaiDari && !isNaN(Number(c.nomorBaruMulaiDari))) {
         cleanRemote.nomorBaruMulaiDari = Number(c.nomorBaruMulaiDari);
       }
@@ -3071,69 +3129,97 @@ export async function fetchSpreadsheetData(
       )}`
     : '';
 
-  // Strategi 1: Coba GET request langsung
-  try {
-    const url = `${cleanUrl}?action=getAllData&spreadsheetId=${encodeURIComponent(ssId || '')}${requesterParams}&t=${Date.now()}`;
-    const response = await fetch(url, {
-      method: 'GET',
-      mode: 'cors',
-      cache: 'no-cache',
-    });
-    if (response.ok) {
-      const json = await response.json();
-      if (json.success) {
-        return parseDataResponse(json);
-      }
-      if (json.error) {
-        return { success: false, error: json.error };
-      }
-    }
-  } catch (err: any) {
-    // Jika GET gagal, lanjut ke Strategi 2 (POST fallback)
-  }
-
-  // Strategi 2: Fallback POST dengan Content-Type text/plain (menghindari preflight OPTIONS CORS)
-  try {
-    const postRes = await fetch(cleanUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify({
-        action: 'getAllData',
-        spreadsheetId: ssId,
-        ...(authUser
-          ? {
-              requesterRole: authUser.role,
-              requesterId: authUser.id || '',
-              requesterUsername: authUser.username || '',
-              requesterName: authUser.nama || '',
-            }
-          : {}),
-        t: Date.now(),
-      }),
-    });
-
-    if (postRes.ok) {
-      const text = await postRes.text();
-      try {
-        const json = JSON.parse(text);
+  const executeFetchWithUrl = async (targetUrl: string, discoveredUrl?: string) => {
+    // Strategi 1: Coba GET request langsung
+    try {
+      const url = `${targetUrl}?action=getAllData&spreadsheetId=${encodeURIComponent(ssId || '')}${requesterParams}&t=${Date.now()}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        mode: 'cors',
+        cache: 'no-cache',
+      });
+      if (response.ok) {
+        const json = await response.json();
         if (json.success) {
-          return parseDataResponse(json);
+          return parseDataResponse(json, discoveredUrl);
         }
-        return { success: false, error: json.error || 'Respon spreadsheet tidak valid.' };
-      } catch {
-        return { success: false, error: 'Respon dari Apps Script bukan format JSON yang valid.' };
+        if (json.error) {
+          return { success: false, error: json.error };
+        }
       }
-    } else {
-      throw new Error(`HTTP Error: ${postRes.status}`);
+    } catch {
+      // Jika GET gagal, lanjut ke Strategi 2 (POST fallback)
     }
-  } catch (err2: any) {
-    return {
-      success: false,
-      error: formatFetchErrorMessage(err2, cleanUrl),
-    };
+
+    // Strategi 2: Fallback POST dengan Content-Type text/plain (menghindari preflight OPTIONS CORS)
+    try {
+      const postRes = await fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+        },
+        body: JSON.stringify({
+          action: 'getAllData',
+          spreadsheetId: ssId,
+          ...(authUser
+            ? {
+                requesterRole: authUser.role,
+                requesterId: authUser.id || '',
+                requesterUsername: authUser.username || '',
+                requesterName: authUser.nama || '',
+              }
+            : {}),
+          t: Date.now(),
+        }),
+      });
+
+      if (postRes.ok) {
+        const text = await postRes.text();
+        try {
+          const json = JSON.parse(text);
+          if (json.success) {
+            return parseDataResponse(json, discoveredUrl);
+          }
+          return { success: false, error: json.error || 'Respon spreadsheet tidak valid.' };
+        } catch {
+          return { success: false, error: 'Respon dari Apps Script bukan format JSON yang valid.' };
+        }
+      } else {
+        throw new Error(`HTTP Error: ${postRes.status}`);
+      }
+    } catch (err2: any) {
+      return {
+        success: false,
+        error: formatFetchErrorMessage(err2, targetUrl),
+      };
+    }
+  };
+
+  if (cleanUrl) {
+    const firstAttempt = await executeFetchWithUrl(cleanUrl);
+    if (firstAttempt.success) return firstAttempt;
+
+    // Fallback: cek apakah Sheet Pengaturan menyimpan URL Apps Script terbaru
+    if (ssId) {
+      const discoveredUrl = await fetchAppsScriptUrlFromPublicSheet(ssId);
+      if (discoveredUrl && discoveredUrl !== cleanUrl) {
+        const retryRes = await executeFetchWithUrl(discoveredUrl, discoveredUrl);
+        if (retryRes.success) return retryRes;
+      }
+    }
+
+    return firstAttempt;
   }
+
+  // Jika URL lokal kosong, coba ambil langsung dari Sheet Pengaturan
+  if (ssId) {
+    const discoveredUrl = await fetchAppsScriptUrlFromPublicSheet(ssId);
+    if (discoveredUrl) {
+      return executeFetchWithUrl(discoveredUrl, discoveredUrl);
+    }
+  }
+
+  return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
 }
 
 /**
@@ -3144,14 +3230,19 @@ export async function fetchSpreadsheetConfig(
   config: AppConfig
 ): Promise<{ success: boolean; config?: Partial<AppConfig>; items?: PengaturanItemSpreadsheet[]; error?: string }> {
   const rawUrl = config.appsScriptUrl;
-  if (!rawUrl) return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
-  const cleanUrl = normalizeAppsScriptUrl(rawUrl);
   const ssId = config.spreadsheetId;
+  if (!rawUrl && !ssId) return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
+  const cleanUrl = rawUrl ? normalizeAppsScriptUrl(rawUrl) : '';
 
-  const parseConfigData = (json: any) => {
+  const parseConfigData = (json: any, discoveredUrl?: string) => {
     const parsedConfig: Partial<AppConfig> = {};
     if (json.config && typeof json.config === 'object') {
       const c = json.config;
+      if (c.appsScriptUrl && isValidAppsScriptUrl(String(c.appsScriptUrl))) {
+        parsedConfig.appsScriptUrl = normalizeAppsScriptUrl(String(c.appsScriptUrl));
+      } else if (discoveredUrl && isValidAppsScriptUrl(discoveredUrl)) {
+        parsedConfig.appsScriptUrl = normalizeAppsScriptUrl(discoveredUrl);
+      }
       if (c.nomorBaruMulaiDari && !isNaN(Number(c.nomorBaruMulaiDari))) {
         parsedConfig.nomorBaruMulaiDari = Number(c.nomorBaruMulaiDari);
       }
@@ -3195,38 +3286,63 @@ export async function fetchSpreadsheetConfig(
     };
   };
 
-  // Coba GET
-  try {
-    const url = `${cleanUrl}?action=getConfig&spreadsheetId=${encodeURIComponent(ssId || '')}&t=${Date.now()}`;
-    const res = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-cache' });
-    if (res.ok) {
-      const json = await res.json();
-      if (json.success) {
-        return parseConfigData(json);
+  const executeConfigFetch = async (targetUrl: string, discoveredUrl?: string) => {
+    // Coba GET
+    try {
+      const url = `${targetUrl}?action=getConfig&spreadsheetId=${encodeURIComponent(ssId || '')}&t=${Date.now()}`;
+      const res = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-cache' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success) {
+          return parseConfigData(json, discoveredUrl);
+        }
       }
-    }
-  } catch {}
+    } catch {}
 
-  // Fallback POST
-  try {
-    const res = await fetch(cleanUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'getConfig', spreadsheetId: ssId, t: Date.now() }),
-    });
-    if (res.ok) {
-      const text = await res.text();
-      const json = JSON.parse(text);
-      if (json.success) {
-        return parseConfigData(json);
+    // Fallback POST
+    try {
+      const res = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'getConfig', spreadsheetId: ssId, t: Date.now() }),
+      });
+      if (res.ok) {
+        const text = await res.text();
+        const json = JSON.parse(text);
+        if (json.success) {
+          return parseConfigData(json, discoveredUrl);
+        }
+        return { success: false, error: json.error || 'Gagal membaca sheet Pengaturan' };
       }
-      return { success: false, error: json.error || 'Gagal membaca sheet Pengaturan' };
+    } catch (err: any) {
+      return { success: false, error: formatFetchErrorMessage(err, targetUrl) };
     }
-  } catch (err: any) {
-    return { success: false, error: formatFetchErrorMessage(err, cleanUrl) };
+
+    return { success: false, error: 'Gagal mengambil konfigurasi dari Spreadsheet' };
+  };
+
+  if (cleanUrl) {
+    const firstAttempt = await executeConfigFetch(cleanUrl);
+    if (firstAttempt.success) return firstAttempt;
+
+    if (ssId) {
+      const discoveredUrl = await fetchAppsScriptUrlFromPublicSheet(ssId);
+      if (discoveredUrl && discoveredUrl !== cleanUrl) {
+        const retryRes = await executeConfigFetch(discoveredUrl, discoveredUrl);
+        if (retryRes.success) return retryRes;
+      }
+    }
+    return firstAttempt;
   }
 
-  return { success: false, error: 'Gagal mengambil konfigurasi dari Spreadsheet' };
+  if (ssId) {
+    const discoveredUrl = await fetchAppsScriptUrlFromPublicSheet(ssId);
+    if (discoveredUrl) {
+      return executeConfigFetch(discoveredUrl, discoveredUrl);
+    }
+  }
+
+  return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
 }
 
 /**
@@ -3239,7 +3355,24 @@ export async function syncSaveSpreadsheetConfig(
   const now = new Date().toISOString();
   const actorStr = actor ? `${actor.nama} (${actor.role})` : 'Administrator';
 
+  const normalizedAppsScriptUrl =
+    newConfig.appsScriptUrl && newConfig.appsScriptUrl.trim()
+      ? normalizeAppsScriptUrl(newConfig.appsScriptUrl)
+      : '';
+
   const items: PengaturanItemSpreadsheet[] = [
+    ...(normalizedAppsScriptUrl
+      ? [
+          {
+            kunci: 'appsScriptUrl',
+            nilai: normalizedAppsScriptUrl,
+            kategori: 'Integrasi API',
+            deskripsi: 'URL Web App Google Apps Script untuk sinkronisasi database & Google Drive',
+            waktuUpdate: now,
+            diupdateOleh: actorStr,
+          },
+        ]
+      : []),
     {
       kunci: 'nomorBaruMulaiDari',
       nilai: String(newConfig.nomorBaruMulaiDari || 367),

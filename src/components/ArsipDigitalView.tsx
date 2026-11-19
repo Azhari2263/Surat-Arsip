@@ -345,17 +345,17 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     <div className="space-y-5">
       
       {/* Top Banner */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#0f4c82] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-            <Archive className="w-6 h-6" />
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3.5">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0f4c82] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+            <Archive className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
                 Pusat Penyimpanan Arsip Digital Naskah Dinas
               </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 font-mono-tabular">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 font-mono-tabular whitespace-nowrap">
                 {arsipList.length} Dokumen Sah
               </span>
             </div>
@@ -365,13 +365,13 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap self-stretch md:self-auto justify-end">
+        <div className="flex items-center gap-2 flex-wrap self-stretch xl:self-auto xl:justify-end shrink-0">
           {onSyncArchive && (
             <button
               type="button"
               onClick={onSyncArchive}
               disabled={isSyncing}
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
               title="Muat ulang daftar arsip dari Spreadsheet & Google Drive"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-[#0f4c82] ${isSyncing ? 'animate-spin' : ''}`} />
@@ -383,7 +383,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
             href={getDriveFolderUrl(config?.googleDriveFolderId)}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0f4c82] border border-blue-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
+            className="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0f4c82] border border-blue-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
             title="Buka Folder Induk Google Drive"
           >
             <Folder className="w-3.5 h-3.5 text-[#0f4c82]" />
@@ -394,7 +394,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
           {onOpenUnggahFinalModal && (
             <button
               onClick={handleOpenUploadFlow}
-              className="px-3.5 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#0a335a] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
+              className="px-3 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#0a335a] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Unggah Dokumen Final ke Arsip</span>
@@ -403,7 +403,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
 
           <button
             onClick={exportArsipCSV}
-            className="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap justify-center transition-colors"
+            className="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap justify-center transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Ekspor CSV</span>
@@ -412,22 +412,22 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Arsip Digital</div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono-tabular mt-1">{arsipList.length} Berkas</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs min-w-0">
+          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Arsip Digital</div>
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-mono-tabular mt-1">{arsipList.length} Berkas</div>
         </div>
-        <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 shadow-xs">
-          <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Tanda Tangan TTE</div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-900 font-mono-tabular mt-1">{countTTE} Dokumen</div>
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 shadow-xs min-w-0">
+          <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider truncate">Tanda Tangan TTE</div>
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-emerald-900 font-mono-tabular mt-1">{countTTE} Dokumen</div>
         </div>
-        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 shadow-xs">
-          <div className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">Tanda Tangan Basah / Scan</div>
-          <div className="text-xl sm:text-2xl font-black text-blue-900 font-mono-tabular mt-1">{countManual} Dokumen</div>
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 border border-blue-200 shadow-xs min-w-0">
+          <div className="text-[11px] font-bold text-blue-800 uppercase tracking-wider truncate">Tanda Tangan Basah / Scan</div>
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-blue-900 font-mono-tabular mt-1">{countManual} Dokumen</div>
         </div>
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-xs">
-          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Format Standar</div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono-tabular mt-1">100% PDF Standar</div>
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-xs min-w-0">
+          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Format Standar</div>
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-mono-tabular mt-1">100% PDF Standar</div>
         </div>
       </div>
 

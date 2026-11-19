@@ -97,6 +97,9 @@ import {
   syncSaveSpreadsheetConfig,
   syncSaveReferensiData,
   syncLogActivity,
+  normalizeAppsScriptUrl,
+  isValidAppsScriptUrl,
+  fetchAppsScriptUrlFromPublicSheet,
 } from './utils/apiSync';
 import {
   clearAuthSessionStorage,
@@ -445,11 +448,36 @@ export default function App() {
   const previousNaskahMapRef = useRef<Map<string, NaskahDinas>>(new Map());
   const serverNextNomorRef = useRef<string | undefined>(undefined);
   const lastReferensiMutationAtRef = useRef<number>(0);
+  const lastConfigMutationAtRef = useRef<number>(0);
+
+  // Bootstrap URL Apps Script terbaru langsung dari Sheet Pengaturan saat aplikasi pertama kali dibuka
+  useEffect(() => {
+    let isMounted = true;
+    const ssId = config.spreadsheetId;
+    if (!ssId) return;
+
+    const bootstrapStartedAt = Date.now();
+    fetchAppsScriptUrlFromPublicSheet(ssId).then((discoveredUrl) => {
+      if (!isMounted || !discoveredUrl) return;
+      if (bootstrapStartedAt < lastConfigMutationAtRef.current) return;
+      setConfig((prev) => {
+        const currentNormalized = prev.appsScriptUrl ? normalizeAppsScriptUrl(prev.appsScriptUrl) : '';
+        if (currentNormalized === discoveredUrl) return prev;
+        const merged = { ...prev, appsScriptUrl: discoveredUrl };
+        saveStoredConfig(merged);
+        return merged;
+      });
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [config.spreadsheetId]);
 
   // Continuous background sync from Spreadsheet and periodic polling
   useEffect(() => {
     let isMounted = true;
-    if (!config.appsScriptUrl || !config.spreadsheetId) return;
+    if (!config.spreadsheetId && !config.appsScriptUrl) return;
 
     const intervalSec = Math.max(5, config.syncIntervalSeconds || 10);
 
@@ -463,11 +491,18 @@ export default function App() {
           serverNextNomorRef.current = res.nextNomorRegistrasi;
         }
 
-        // Remote Config Auto-Sync (hanya gabungkan kunci bernilai valid)
-        if (res.remoteConfig && Object.keys(res.remoteConfig).length > 0) {
+        // Remote Config Auto-Sync (hanya gabungkan kunci bernilai valid & tidak menimpa simpan lokal yang lebih baru)
+        if (
+          res.remoteConfig &&
+          Object.keys(res.remoteConfig).length > 0 &&
+          syncStartedAt >= lastConfigMutationAtRef.current
+        ) {
           setConfig((prev) => {
             const safeRemote: Partial<AppConfig> = {};
             const rc = res.remoteConfig!;
+            if (rc.appsScriptUrl && isValidAppsScriptUrl(rc.appsScriptUrl)) {
+              safeRemote.appsScriptUrl = normalizeAppsScriptUrl(rc.appsScriptUrl);
+            }
             if (rc.nomorBaruMulaiDari && rc.nomorBaruMulaiDari > 0) safeRemote.nomorBaruMulaiDari = rc.nomorBaruMulaiDari;
             if (rc.kodeUnit && rc.kodeUnit.trim()) safeRemote.kodeUnit = rc.kodeUnit.trim();
             if (rc.whatsappAdmin && rc.whatsappAdmin.trim()) safeRemote.whatsappAdmin = rc.whatsappAdmin.trim();
@@ -1882,7 +1917,7 @@ export default function App() {
   };
 
   const handleManualSync = async () => {
-    if (!config.appsScriptUrl) {
+    if (!config.appsScriptUrl && !config.spreadsheetId) {
       showToast('⚠ URL Google Apps Script belum dikonfigurasi.');
       return;
     }
@@ -1892,6 +1927,28 @@ export default function App() {
       if (res.success) {
         if (res.nextNomorRegistrasi) {
           serverNextNomorRef.current = res.nextNomorRegistrasi;
+        }
+        if (res.remoteConfig && Object.keys(res.remoteConfig).length > 0) {
+          setConfig((prev) => {
+            const safeRemote: Partial<AppConfig> = {};
+            const rc = res.remoteConfig!;
+            if (rc.appsScriptUrl && isValidAppsScriptUrl(rc.appsScriptUrl)) {
+              safeRemote.appsScriptUrl = normalizeAppsScriptUrl(rc.appsScriptUrl);
+            }
+            if (rc.nomorBaruMulaiDari && rc.nomorBaruMulaiDari > 0) safeRemote.nomorBaruMulaiDari = rc.nomorBaruMulaiDari;
+            if (rc.kodeUnit && rc.kodeUnit.trim()) safeRemote.kodeUnit = rc.kodeUnit.trim();
+            if (rc.whatsappAdmin && rc.whatsappAdmin.trim()) safeRemote.whatsappAdmin = rc.whatsappAdmin.trim();
+            if (rc.enableMondayRule !== undefined) safeRemote.enableMondayRule = rc.enableMondayRule;
+            if (rc.googleDriveFolderId && rc.googleDriveFolderId.trim()) safeRemote.googleDriveFolderId = rc.googleDriveFolderId.trim();
+            if (rc.syncIntervalSeconds && rc.syncIntervalSeconds >= 5) safeRemote.syncIntervalSeconds = rc.syncIntervalSeconds;
+            if (Array.isArray(rc.daftarTimKerja) && rc.daftarTimKerja.length > 0) safeRemote.daftarTimKerja = rc.daftarTimKerja;
+            if (rc.pemetaanVerifikator && Object.keys(rc.pemetaanVerifikator).length > 0) safeRemote.pemetaanVerifikator = rc.pemetaanVerifikator;
+            if (rc.lastConfigUpdate) safeRemote.lastConfigUpdate = rc.lastConfigUpdate;
+            if (rc.updatedBy) safeRemote.updatedBy = rc.updatedBy;
+            const merged = { ...prev, ...safeRemote };
+            saveStoredConfig(merged);
+            return merged;
+          });
         }
         if (Array.isArray(res.suratList)) {
           setSuratList(res.suratList);
@@ -2153,8 +2210,13 @@ export default function App() {
   };
 
   const handleSaveConfig = async (newConfig: AppConfig) => {
+    lastConfigMutationAtRef.current = Date.now();
+    const normalizedUrl = newConfig.appsScriptUrl?.trim()
+      ? normalizeAppsScriptUrl(newConfig.appsScriptUrl)
+      : '';
     const updated: AppConfig = {
       ...newConfig,
+      appsScriptUrl: normalizedUrl,
       lastConfigUpdate: new Date().toISOString(),
       updatedBy: currentUser?.nama || 'Admin',
     };
@@ -2162,15 +2224,16 @@ export default function App() {
     saveStoredConfig(updated);
     showToast('✔ Pengaturan aplikasi berhasil disimpan secara lokal.');
 
-    // Simpan ke Google Spreadsheet Sheet Pengaturan
+    // Simpan ke Google Spreadsheet Sheet Pengaturan (termasuk URL Apps Script)
     if (updated.appsScriptUrl) {
       try {
         const res = await syncSaveSpreadsheetConfig(
           updated,
           currentUser ? { nama: currentUser.nama, role: currentUser.role } : undefined
         );
+        lastConfigMutationAtRef.current = Date.now();
         if (res.success) {
-          showToast('✔ Pengaturan berhasil disimpan ke Sheet Pengaturan Google Spreadsheet!');
+          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Sheet Pengaturan Google Spreadsheet!');
         } else {
           showToast(`⚠ Pengaturan lokal tersimpan, namun sync ke Sheet gagal: ${res.error || 'Respon ditolak'}`);
         }
@@ -2339,7 +2402,7 @@ export default function App() {
       />
 
       {/* Main Content Area with Permission Guards */}
-      <main className="flex-1 w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
+      <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-5 lg:py-6">
         
         {/* Permission Guard Alert if User accesses unauthorized tab */}
         {!isTabPermitted && (
@@ -2468,17 +2531,17 @@ export default function App() {
           <div className="space-y-6">
             
             {/* Sub-Navigation for Penomoran Module */}
-            <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                 <button
                   onClick={() => handleNavigateTab('penomoran', 'register')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     penomoranSubTab === 'register'
                       ? 'bg-[#0f4c82] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <Table2 className="w-3.5 h-3.5" />
+                  <Table2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Buku Register (Sheet Keluar26)</span>
                   <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-200 text-slate-700">
                     {suratList.length}
@@ -2487,13 +2550,13 @@ export default function App() {
 
                 <button
                   onClick={() => handleNavigateTab('penomoran', 'kosong')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     penomoranSubTab === 'kosong'
                       ? 'bg-[#0f4c82] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <Layers className="w-3.5 h-3.5" />
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
                   <span>Nomor Kosong</span>
                   {emptyList.length > 0 && (
                     <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500 text-white font-bold">
@@ -2505,31 +2568,31 @@ export default function App() {
                 {currentUser.role !== 'VIEWER' && (
                   <button
                     onClick={() => handleNavigateTab('penomoran', 'form')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       penomoranSubTab === 'form'
                         ? 'bg-[#0f4c82] text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <FileText className="w-3.5 h-3.5" />
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
                     <span>Formulir Langsung</span>
                   </button>
                 )}
 
                 <button
                   onClick={() => handleNavigateTab('penomoran', 'stats')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     penomoranSubTab === 'stats'
                       ? 'bg-[#0f4c82] text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  <BarChart3 className="w-3.5 h-3.5" />
+                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                   <span>Statistik Nomor</span>
                 </button>
               </div>
 
-              <div className="text-[11px] text-slate-500 font-mono-tabular">
+              <div className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
                 Spreadsheet: <strong>Keluar26</strong> · Unit: <strong>{config.kodeUnit || '6100'}0</strong>
               </div>
             </div>
@@ -2630,15 +2693,15 @@ export default function App() {
       </main>
 
       {/* Institutional Footer */}
-      <footer className="mt-auto bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+      <footer className="mt-auto bg-white border-t border-slate-200 py-3.5 sm:py-4 pb-14 sm:pb-4 text-center text-xs text-slate-500">
+        <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:pr-44">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5">
             <span className="font-semibold text-slate-700">Badan Pusat Statistik Provinsi Kalimantan Barat</span>
             <span className="text-slate-300">·</span>
             <span>Sekretariat TU Kepala</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1 text-[11px] text-slate-400">
             <span>Login: <strong>{currentUser.nama}</strong> ({currentUser.role})</span>
             <span className="text-slate-300">·</span>
             <span>Unit: {config.kodeUnit}</span>
@@ -2649,7 +2712,7 @@ export default function App() {
                   href={`https://docs.google.com/spreadsheets/d/${config.spreadsheetId}/edit`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[#1a6bb5] hover:underline flex items-center gap-1 font-medium"
+                  className="text-[#1a6bb5] hover:underline flex items-center gap-1 font-medium whitespace-nowrap"
                 >
                   <span>Buka Google Sheets</span>
                   <ExternalLink className="w-3 h-3" />

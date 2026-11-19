@@ -64,21 +64,21 @@ export const RoleSwitcher: React.FC<RoleSwitcherProps> = ({
   };
 
   return (
-    <div className="relative">
+    <div className="relative shrink-0">
       {/* Trigger Button: User Profile Pill */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-medium transition-all shadow-xs cursor-pointer"
+        className="h-8.5 flex items-center gap-2 px-2 lg:px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-medium transition-all shadow-xs cursor-pointer"
         title="Buka Menu Profil Pengguna"
         aria-expanded={isOpen}
       >
-        <div className="w-6 h-6 rounded-lg bg-[#e06c1a] text-white flex items-center justify-center font-bold text-[11px] shrink-0 shadow-inner">
+        <div className="w-6 h-6 rounded-md bg-[#e06c1a] text-white flex items-center justify-center font-bold text-[10px] shrink-0 shadow-inner">
           {getRoleInitials(currentUser.role)}
         </div>
-        <div className="text-left hidden sm:block max-w-[160px]">
+        <div className="text-left hidden sm:block max-w-[120px] xl:max-w-[145px] 2xl:max-w-[170px] min-w-0">
           <div className="text-[11px] font-bold leading-tight truncate">{currentUser.nama}</div>
-          <div className="text-[9px] text-blue-100 truncate">{currentUser.jabatan}</div>
+          <div className="text-[9px] text-blue-100/90 leading-tight truncate">{currentUser.jabatan}</div>
         </div>
         {pendingCountForUser > 0 && (
           <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-900 font-extrabold text-[10px] flex items-center justify-center shrink-0">

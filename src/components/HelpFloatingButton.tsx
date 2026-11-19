@@ -15,15 +15,15 @@ export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsapp
 
   if (isMinimized) {
     return (
-      <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-1.5 animate-in fade-in zoom-in duration-200">
+      <div className="fixed bottom-4 right-4 z-40 flex items-center gap-1.5 animate-in fade-in zoom-in duration-200">
         <a
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#25d366] hover:bg-[#1ebc57] text-white shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-105 border-2 border-white/60 cursor-pointer"
+          className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#25d366] hover:bg-[#1ebc57] text-white shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-105 border-2 border-white/60 cursor-pointer"
           title="Bantuan Admin TU via WhatsApp"
         >
-          <MessageSquare className="w-5 h-5 fill-current" />
+          <MessageSquare className="w-4.5 h-4.5 fill-current" />
         </a>
         <button
           onClick={() => setIsMinimized(false)}
@@ -37,16 +37,16 @@ export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsapp
   }
 
   return (
-    <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center bg-[#25d366] hover:bg-[#1ebc57] text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-white/60 pl-3.5 pr-2 py-2">
+    <div className="fixed bottom-4 right-4 z-40 flex items-center bg-[#25d366] hover:bg-[#1ebc57] text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-white/60 pl-3 pr-1.5 py-1.5">
       <a
         href={waUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 cursor-pointer pr-2"
+        className="flex items-center gap-1.5 cursor-pointer pr-1.5"
         title="Hubungi Admin Tata Usaha BPS via WhatsApp"
       >
-        <div className="w-5 h-5 flex items-center justify-center shrink-0">
-          <MessageSquare className="w-5 h-5 fill-current" />
+        <div className="w-4 h-4 flex items-center justify-center shrink-0">
+          <MessageSquare className="w-4 h-4 fill-current" />
         </div>
         <span className="font-bold text-xs tracking-wide whitespace-nowrap">
           Bantuan Admin TU
@@ -59,7 +59,7 @@ export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsapp
           e.stopPropagation();
           setIsMinimized(true);
         }}
-        className="w-5 h-5 rounded-full bg-black/15 hover:bg-black/30 flex items-center justify-center text-white/90 hover:text-white transition-colors cursor-pointer shrink-0 ml-1"
+        className="w-5 h-5 rounded-full bg-black/15 hover:bg-black/30 flex items-center justify-center text-white/90 hover:text-white transition-colors cursor-pointer shrink-0 ml-0.5"
         title="Ciutkan tombol bantuan"
       >
         <X className="w-3 h-3" />

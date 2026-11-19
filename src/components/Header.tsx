@@ -172,14 +172,14 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#e06c1a] via-[#f08030] to-[#f5a623]" />
       </div>
 
-      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-3 sm:py-3.5 relative z-10">
+      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-2.5 lg:py-3 relative z-10">
         
-        {/* Top Row: Brand & Role Switcher */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
+        {/* Top Row: Brand & Right Utility Controls */}
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 lg:gap-3">
           
           {/* Brand Identity */}
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0 border border-white/50">
+          <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 shrink">
+            <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-white p-1 shadow-md flex items-center justify-center shrink-0 border border-white/50">
               <img
                 src="/BPS.png"
                 alt="Logo BPS Kalimantan Barat"
@@ -195,40 +195,40 @@ export const Header: React.FC<HeaderProps> = ({
               />
             </div>
 
-            <div>
-              <div className="text-[10px] sm:text-[11px] font-bold text-amber-300 tracking-wider uppercase">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold text-amber-300 tracking-wider uppercase truncate">
                 Sekretariat TU Kepala · BPS Provinsi Kalimantan Barat
               </div>
-              <h1 className="text-base sm:text-lg font-black font-heading tracking-tight text-white leading-tight">
+              <h1 className="text-sm lg:text-[15px] xl:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
                 PENGELOLAAN NASKAH DINAS & ARSIP DIGITAL
               </h1>
-              <p className="text-[11px] text-blue-100/90 font-medium mt-0.5">
+              <p className="text-[10px] xl:text-[11px] text-blue-100/90 font-medium truncate">
                 Sistem Tata Kelola Naskah Dinas, Verifikasi, & Arsip Terpadu
               </p>
             </div>
           </div>
 
           {/* Right Controls: Live Sync, Notifications, User Profile, Sync, Admin Settings & Logout */}
-          <div className="flex items-center gap-2 self-stretch sm:self-auto justify-between sm:justify-end flex-wrap">
+          <div className="flex items-center gap-1.5 xl:gap-2 self-stretch lg:self-auto justify-between lg:justify-end flex-wrap lg:flex-nowrap shrink-0">
             
             {/* Live Sync Status Indicator Badge */}
             <div
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] font-medium text-blue-100"
+              className="hidden xl:inline-flex items-center gap-1.5 h-8.5 px-2.5 rounded-lg bg-white/10 border border-white/15 text-[11px] font-medium text-blue-100 whitespace-nowrap shrink-0"
               title={`Sinkronisasi latar otomatis aktif setiap ${syncIntervalSeconds} detik`}
             >
-              <span className={`w-2 h-2 rounded-full ${isSyncing ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+              <span className={`w-2 h-2 rounded-full shrink-0 ${isSyncing ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
               <span className="font-semibold text-white/90">
-                {isSyncing ? 'Sinkronisasi...' : 'Live Sync'}
+                {isSyncing ? 'Sinkron...' : 'Live Sync'}
               </span>
-              <span className="text-white/50 text-[10px]">({syncIntervalSeconds}s)</span>
+              <span className="hidden 2xl:inline text-white/60 text-[10px]">({syncIntervalSeconds}s)</span>
             </div>
 
             {/* Notification Bell with Dropdown */}
-            <div className="relative" ref={notifRef}>
+            <div className="relative shrink-0" ref={notifRef}>
               <button
                 type="button"
                 onClick={() => setShowNotifMenu(!showNotifMenu)}
-                className={`h-9 relative inline-flex items-center justify-center w-9 rounded-xl transition-all cursor-pointer border ${
+                className={`h-8.5 w-8.5 relative inline-flex items-center justify-center rounded-lg transition-all cursor-pointer border ${
                   showNotifMenu
                     ? 'bg-white text-[#0f4c82] border-white shadow-sm'
                     : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
@@ -239,7 +239,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-amber-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs border-2 border-[#0f4c82]">
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 bg-amber-500 text-white text-[9px] font-black rounded-full flex items-center justify-center shadow-xs border-2 border-[#0f4c82]">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -412,61 +412,62 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onSyncDatabase}
                 disabled={isSyncing}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-white bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-white bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                 title="Tarik data terbaru langsung dari Google Spreadsheet"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-blue-200 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isSyncing ? 'Sinkron...' : 'Sinkron'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 text-blue-200 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span className="hidden xl:inline">{isSyncing ? 'Sinkron...' : 'Sinkron'}</span>
               </button>
             )}
 
             {currentUser.role === 'ADMIN' && onOpenSetupDatabase && (
               <button
                 onClick={onOpenSetupDatabase}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-emerald-100 bg-emerald-800/40 hover:bg-emerald-800/60 active:scale-95 border border-emerald-400/40 transition-all shadow-xs cursor-pointer whitespace-nowrap"
+                className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-emerald-100 bg-emerald-800/40 hover:bg-emerald-800/60 active:scale-95 border border-emerald-400/40 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                 title="Setup & Inisialisasi Database Google Spreadsheet"
               >
-                <Database className="w-3.5 h-3.5 text-emerald-300" />
-                <span className="hidden sm:inline">Database Sheet</span>
+                <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span className="hidden sm:inline 2xl:hidden">Database</span>
+                <span className="hidden 2xl:inline">Database Sheet</span>
               </button>
             )}
 
             {currentUser.role === 'ADMIN' && (
               <button
                 onClick={onOpenSettings}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-white/90 bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap"
+                className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-white/90 bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                 title="Pengaturan Sistem & Spreadsheet"
               >
-                <Settings className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Pengaturan</span>
+                <Settings className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">Pengaturan</span>
               </button>
             )}
 
             <button
               onClick={onLogout}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold text-rose-100 bg-rose-600/30 hover:bg-rose-600/50 active:scale-95 border border-rose-300/30 transition-all shadow-xs cursor-pointer whitespace-nowrap"
+              className="h-8.5 inline-flex items-center gap-1.5 px-2.5 lg:px-3 rounded-lg text-xs font-bold text-rose-100 bg-rose-600/30 hover:bg-rose-600/50 active:scale-95 border border-rose-300/30 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               title="Keluar dari akun saat ini"
             >
-              <LogOut className="w-3.5 h-3.5 text-rose-200" />
+              <LogOut className="w-3.5 h-3.5 text-rose-200 shrink-0" />
               <span>Keluar</span>
             </button>
           </div>
         </div>
 
         {/* Bottom Row: Role-Filtered Navigation Tabs */}
-        <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <nav className="mt-2.5 pt-2 border-t border-white/15 flex items-center gap-1 xl:gap-1.5 overflow-x-auto no-scrollbar">
           
           {/* Dashboard (All users) */}
           {currentUser.allowedTabs.includes('dashboard') && (
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'dashboard'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <LayoutDashboard className="w-4 h-4" />
+              <LayoutDashboard className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Dashboard</span>
             </button>
           )}
@@ -475,13 +476,13 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('pengajuan') && (
             <button
               onClick={() => setActiveTab('pengajuan')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'pengajuan'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Pengajuan Draf</span>
             </button>
           )}
@@ -490,16 +491,16 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('verifikasi') && (
             <button
               onClick={() => setActiveTab('verifikasi')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'verifikasi'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Meja Verifikasi</span>
               {pendingVerifCount > 0 && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none font-bold font-mono-tabular ${
                   activeTab === 'verifikasi' ? 'bg-amber-100 text-[#e06c1a]' : 'bg-amber-500 text-white'
                 }`}>
                   {pendingVerifCount}
@@ -512,15 +513,15 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('arsip') && (
             <button
               onClick={() => setActiveTab('arsip')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'arsip'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Archive className="w-4 h-4" />
+              <Archive className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Arsip Digital</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none font-bold font-mono-tabular ${
                 activeTab === 'arsip' ? 'bg-blue-100 text-[#0f4c82]' : 'bg-white/20 text-white'
               }`}>
                 {totalArsipCount}
@@ -532,13 +533,13 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('pedoman') && (
             <button
               onClick={() => setActiveTab('pedoman')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'pedoman'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Referensi & Pedoman</span>
             </button>
           )}
@@ -547,13 +548,13 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('penomoran') && (
             <button
               onClick={() => setActiveTab('penomoran')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'penomoran'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Table2 className="w-4 h-4" />
+              <Table2 className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Penomoran Surat Keluar</span>
             </button>
           )}
@@ -562,18 +563,18 @@ export const Header: React.FC<HeaderProps> = ({
           {currentUser.allowedTabs.includes('pengguna') && (
             <button
               onClick={() => setActiveTab('pengguna')}
-              className={`h-9.5 inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+              className={`h-8.5 xl:h-9 inline-flex items-center gap-1.5 px-2.5 lg:px-3 xl:px-3.5 text-xs xl:text-[13px] font-bold rounded-lg xl:rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'pengguna'
-                  ? 'bg-white text-[#0f4c82] shadow-sm scale-[1.01]'
-                  : 'text-white/80 hover:text-white hover:bg-white/10'
+                  ? 'bg-white text-[#0f4c82] shadow-sm'
+                  : 'text-white/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Users className="w-4 h-4" />
+              <Users className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
               <span>Kelola Pengguna</span>
             </button>
           )}
 
-        </div>
+        </nav>
 
       </div>
     </header>

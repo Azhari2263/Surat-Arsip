@@ -121,33 +121,33 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Welcome & Role Context Banner */}
-      <div className="bg-gradient-to-r from-[#0f4c82] via-[#1a6bb5] to-[#1a7a4a] text-white p-6 sm:p-7 xl:p-8 rounded-2xl shadow-md relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+      <div className="bg-gradient-to-r from-[#0f4c82] via-[#1a6bb5] to-[#1a7a4a] text-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-md relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-72 h-72 bg-white/5 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#e06c1a] text-white uppercase tracking-wider mb-2.5 shadow-xs">
+        <div className="relative z-10 flex flex-col gap-3.5 lg:gap-4">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#e06c1a] text-white uppercase tracking-wider mb-2 shadow-xs whitespace-nowrap">
               <span>{getRoleDisplayName(currentUser.role)}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black font-heading tracking-tight leading-snug">
+            <h2 className="text-lg sm:text-xl lg:text-2xl font-black font-heading tracking-tight leading-snug text-balance">
               Selamat Datang, {currentUser.nama}
             </h2>
-            <p className="text-xs sm:text-sm text-blue-100 mt-1.5 max-w-3xl xl:max-w-4xl leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-blue-100 mt-1 max-w-4xl leading-relaxed">
               Unit: <strong className="text-amber-300 font-semibold">{currentUser.unitKerja}</strong> · Jabatan: {currentUser.jabatan}. Pantau alur penyusunan naskah dinas, verifikasi mutu tata kearsipan, hingga pengesahan dan penyimpanan arsip digital BPS Provinsi Kalimantan Barat.
             </p>
           </div>
 
           {/* Role-tailored action buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
             {/* Konseptor Actions */}
             {currentUser.allowedTabs.includes('pengajuan') && (
               <button
                 onClick={() => onNavigateTab('pengajuan')}
-                className="px-4 py-2.5 rounded-xl bg-white text-[#0f4c82] hover:bg-blue-50 font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white text-[#0f4c82] hover:bg-blue-50 font-bold text-xs shadow-sm transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <Upload className="w-4 h-4" />
+                <Upload className="w-3.5 h-3.5 shrink-0" />
                 <span>+ Ajukan Draf Naskah</span>
               </button>
             )}
@@ -156,12 +156,12 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
             {currentUser.allowedTabs.includes('verifikasi') && (
               <button
                 onClick={() => onNavigateTab('verifikasi')}
-                className="px-4 py-2.5 rounded-xl bg-white text-[#0f4c82] hover:bg-blue-50 font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white text-[#0f4c82] hover:bg-blue-50 font-bold text-xs shadow-sm transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>Buka Meja Verifikasi</span>
                 {countDiajukan > 0 && (
-                  <span className="w-5 h-5 rounded-full bg-amber-500 text-white font-extrabold text-[10px] flex items-center justify-center">
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white font-extrabold text-[10px] inline-flex items-center justify-center font-mono-tabular">
                     {countDiajukan}
                   </span>
                 )}
@@ -172,9 +172,9 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
             {currentUser.allowedTabs.includes('arsip') && (
               <button
                 onClick={() => onNavigateTab('arsip')}
-                className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
-                <Archive className="w-4 h-4" />
+                <Archive className="w-3.5 h-3.5 shrink-0" />
                 <span>Arsip Digital ({countFinal})</span>
               </button>
             )}
@@ -184,18 +184,18 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
               <>
                 <button
                   onClick={() => onNavigateTab('pengguna')}
-                  className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <Users className="w-4 h-4" />
+                  <Users className="w-3.5 h-3.5 shrink-0" />
                   <span>Kelola Pengguna</span>
                 </button>
 
                 {onOpenSetupDatabase && (
                   <button
                     onClick={onOpenSetupDatabase}
-                    className="px-3.5 py-2.5 rounded-xl bg-emerald-800/50 hover:bg-emerald-800/70 text-emerald-200 font-semibold text-xs transition-all border border-emerald-400/30 flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-emerald-800/50 hover:bg-emerald-800/70 text-emerald-100 font-semibold text-xs transition-all border border-emerald-400/30 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Database className="w-4 h-4 text-emerald-300" />
+                    <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                     <span>Database Sheet</span>
                   </button>
                 )}
@@ -204,9 +204,9 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
 
             <button
               onClick={() => onNavigateTab('pedoman')}
-              className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs transition-all border border-white/20 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span>Pedoman</span>
             </button>
           </div>
@@ -214,10 +214,10 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
 
         {/* Pending tasks alert if any */}
         {pendingForCurrentUser.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-xs text-amber-200">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-              <span>
+          <div className="mt-3.5 pt-3 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-200 relative z-10">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+              <span className="leading-snug">
                 Terdapat <strong className="text-white">{pendingForCurrentUser.length} naskah dinas</strong> yang memerlukan tindakan Anda saat ini.
               </span>
             </div>
@@ -225,7 +225,7 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
               onClick={() =>
                 onNavigateTab(currentUser.role === 'KONSEPTOR' ? 'pengajuan' : 'verifikasi')
               }
-              className="underline text-white font-bold hover:text-amber-300 cursor-pointer flex items-center gap-1"
+              className="underline text-white font-bold hover:text-amber-300 cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
               <span>Periksa Antrian Sekarang</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -235,98 +235,98 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
       </div>
 
       {/* 5-Metrics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 xl:gap-4.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 xl:gap-4">
         {/* Total Pengajuan */}
-        <div className="p-4 sm:p-5 xl:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between min-h-[120px] xl:min-h-[135px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] xl:text-xs font-bold text-slate-500 uppercase tracking-wider">
+        <div className="p-3.5 sm:p-4 xl:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between min-h-[104px] xl:min-h-[118px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
               Total Naskah
             </span>
-            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-blue-50 text-[#0f4c82] flex items-center justify-center border border-blue-100">
-              <FileText className="w-4 h-4 xl:w-4.5 xl:h-4.5" />
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#0f4c82] flex items-center justify-center border border-blue-100 shrink-0">
+              <FileText className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono-tabular leading-tight">{countTotal}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Database Spreadsheet</div>
+          <div className="mt-2.5">
+            <div className="text-2xl xl:text-3xl font-black text-slate-900 font-mono-tabular leading-tight">{countTotal}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5 truncate">Database Spreadsheet</div>
           </div>
         </div>
 
         {/* Menunggu Verifikasi */}
         <div
           onClick={() => handleMetricClick('verifikasi')}
-          className="p-4 sm:p-5 xl:p-6 rounded-2xl bg-blue-50/60 border border-blue-200 shadow-xs hover:shadow-md hover:bg-blue-50 hover:border-blue-300 transition-all flex flex-col justify-between min-h-[120px] xl:min-h-[135px] cursor-pointer group"
+          className="p-3.5 sm:p-4 xl:p-5 rounded-2xl bg-blue-50/60 border border-blue-200 shadow-xs hover:shadow-md hover:bg-blue-50 hover:border-blue-300 transition-all flex flex-col justify-between min-h-[104px] xl:min-h-[118px] cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] xl:text-xs font-bold text-blue-800 uppercase tracking-wider group-hover:text-[#0f4c82]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-blue-800 uppercase tracking-wider group-hover:text-[#0f4c82] truncate">
               Menunggu Verif
             </span>
-            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center border border-blue-200">
-              <Clock className="w-4 h-4 xl:w-4.5 xl:h-4.5" />
+            <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center border border-blue-200 shrink-0">
+              <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl sm:text-3xl font-black text-blue-900 font-mono-tabular leading-tight">{countDiajukan}</div>
-            <div className="text-[11px] text-blue-700/80 mt-0.5">Dalam antrian verifikator</div>
+          <div className="mt-2.5">
+            <div className="text-2xl xl:text-3xl font-black text-blue-900 font-mono-tabular leading-tight">{countDiajukan}</div>
+            <div className="text-[11px] text-blue-700/80 mt-0.5 truncate">Dalam antrian verifikator</div>
           </div>
         </div>
 
         {/* Perlu Perbaikan */}
         <div
           onClick={() => handleMetricClick('pengajuan')}
-          className="p-4 sm:p-5 xl:p-6 rounded-2xl bg-rose-50/60 border border-rose-200 shadow-xs hover:shadow-md hover:bg-rose-50 hover:border-rose-300 transition-all flex flex-col justify-between min-h-[120px] xl:min-h-[135px] cursor-pointer group"
+          className="p-3.5 sm:p-4 xl:p-5 rounded-2xl bg-rose-50/60 border border-rose-200 shadow-xs hover:shadow-md hover:bg-rose-50 hover:border-rose-300 transition-all flex flex-col justify-between min-h-[104px] xl:min-h-[118px] cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] xl:text-xs font-bold text-rose-800 uppercase tracking-wider group-hover:text-rose-900">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider group-hover:text-rose-900 truncate">
               Perlu Perbaikan
             </span>
-            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center border border-rose-200">
-              <AlertTriangle className="w-4 h-4 xl:w-4.5 xl:h-4.5" />
+            <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center border border-rose-200 shrink-0">
+              <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl sm:text-3xl font-black text-rose-900 font-mono-tabular leading-tight">{countPerbaikan}</div>
-            <div className="text-[11px] text-rose-700/80 mt-0.5">Catatan revisi konseptor</div>
+          <div className="mt-2.5">
+            <div className="text-2xl xl:text-3xl font-black text-rose-900 font-mono-tabular leading-tight">{countPerbaikan}</div>
+            <div className="text-[11px] text-rose-700/80 mt-0.5 truncate">Catatan revisi konseptor</div>
           </div>
         </div>
 
         {/* Terverifikasi */}
         <div
           onClick={() => handleMetricClick('verifikasi')}
-          className="p-4 sm:p-5 xl:p-6 rounded-2xl bg-emerald-50/60 border border-emerald-200 shadow-xs hover:shadow-md hover:bg-emerald-50 hover:border-emerald-300 transition-all flex flex-col justify-between min-h-[120px] xl:min-h-[135px] cursor-pointer group"
+          className="p-3.5 sm:p-4 xl:p-5 rounded-2xl bg-emerald-50/60 border border-emerald-200 shadow-xs hover:shadow-md hover:bg-emerald-50 hover:border-emerald-300 transition-all flex flex-col justify-between min-h-[104px] xl:min-h-[118px] cursor-pointer group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] xl:text-xs font-bold text-emerald-800 uppercase tracking-wider group-hover:text-emerald-900">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider group-hover:text-emerald-900 truncate">
               Terverifikasi
             </span>
-            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center border border-emerald-200">
-              <FileCheck className="w-4 h-4 xl:w-4.5 xl:h-4.5" />
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center border border-emerald-200 shrink-0">
+              <FileCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-900 font-mono-tabular leading-tight">
+          <div className="mt-2.5">
+            <div className="text-2xl xl:text-3xl font-black text-emerald-900 font-mono-tabular leading-tight">
               {countTerverifikasi}
             </div>
-            <div className="text-[11px] text-emerald-700/80 mt-0.5">Format sah, siap TTD</div>
+            <div className="text-[11px] text-emerald-700/80 mt-0.5 truncate">Format sah, siap TTD</div>
           </div>
         </div>
 
         {/* Final & Diarsipkan */}
         <div
           onClick={() => handleMetricClick('arsip')}
-          className="p-4 sm:p-5 xl:p-6 rounded-2xl bg-teal-50/80 hover:bg-teal-50/95 text-slate-900 shadow-xs hover:shadow-md hover:border-teal-400 border border-teal-200/90 transition-all flex flex-col justify-between min-h-[120px] xl:min-h-[135px] cursor-pointer col-span-2 sm:col-span-1 group"
+          className="p-3.5 sm:p-4 xl:p-5 rounded-2xl bg-teal-50/80 hover:bg-teal-50/95 text-slate-900 shadow-xs hover:shadow-md hover:border-teal-400 border border-teal-200/90 transition-all flex flex-col justify-between min-h-[104px] xl:min-h-[118px] cursor-pointer col-span-2 sm:col-span-1 group"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] xl:text-xs font-bold text-teal-800 uppercase tracking-wider group-hover:text-teal-950">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-teal-800 uppercase tracking-wider group-hover:text-teal-950 truncate">
               Arsip Digital
             </span>
-            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center border border-teal-200">
-              <Archive className="w-4 h-4 xl:w-4.5 xl:h-4.5" />
+            <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center border border-teal-200 shrink-0">
+              <Archive className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl sm:text-3xl font-black text-teal-950 font-mono-tabular leading-tight">{countFinal}</div>
-            <div className="text-[11px] text-teal-700 font-semibold mt-0.5">Sah bertanda tangan</div>
+          <div className="mt-2.5">
+            <div className="text-2xl xl:text-3xl font-black text-teal-950 font-mono-tabular leading-tight">{countFinal}</div>
+            <div className="text-[11px] text-teal-700 font-semibold mt-0.5 truncate">Sah bertanda tangan</div>
           </div>
         </div>
       </div>

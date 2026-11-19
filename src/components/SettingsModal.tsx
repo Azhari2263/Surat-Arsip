@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { AppConfig, RiwayatPenghapusanAudit, SuratKeluar, UserProfile, UserRole } from '../types';
 import { DAFTAR_TIM_KERJA, DEFAULT_PEMETAAN_VERIFIKATOR } from '../data/bpsClassifications';
-import { syncSaveSpreadsheetConfig, fetchSpreadsheetConfig } from '../utils/apiSync';
+import { syncSaveSpreadsheetConfig, fetchSpreadsheetConfig, normalizeAppsScriptUrl } from '../utils/apiSync';
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -89,11 +89,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Save handler for local state
   const handleSaveLocal = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleanAppsScriptUrl = appsScriptUrl.trim()
-      ? (appsScriptUrl.includes('/edit') || !appsScriptUrl.endsWith('/exec')
-          ? appsScriptUrl.trim().replace(/\s+/g, '').replace(/\/edit.*$/, '/exec').replace(/\/+$/, '')
-          : appsScriptUrl.trim())
-      : '';
+    const cleanAppsScriptUrl = appsScriptUrl.trim() ? normalizeAppsScriptUrl(appsScriptUrl) : '';
 
     const updated: AppConfig = {
       ...config,
@@ -140,8 +136,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Load directly from Google Spreadsheet Sheet "Pengaturan"
   const handleLoadFromSpreadsheet = async () => {
-    if (!appsScriptUrl) {
-      onToast('⚠ URL Google Apps Script belum dikonfigurasi.');
+    if (!appsScriptUrl && !spreadsheetId) {
+      onToast('⚠ URL Google Apps Script atau ID Spreadsheet belum dikonfigurasi.');
       return;
     }
     setIsLoadingSpreadsheet(true);
@@ -153,6 +149,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
       if (res.success && res.config) {
         const c = res.config;
+        if (c.appsScriptUrl) setAppsScriptUrl(c.appsScriptUrl);
         if (c.nomorBaruMulaiDari !== undefined) setNomorBaruMulaiDari(c.nomorBaruMulaiDari);
         if (c.kodeUnit) setKodeUnit(c.kodeUnit);
         if (c.whatsappAdmin) setWhatsappAdmin(c.whatsappAdmin);
@@ -169,7 +166,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           updatedBy: 'Google Spreadsheet (Sheet Pengaturan)',
         };
         onSaveConfig(merged);
-        onToast('✔ Berhasil memuat konfigurasi terbaru dari Database Sheet Pengaturan!');
+        onToast('✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database Sheet Pengaturan!');
       } else {
         onToast(`✕ Gagal memuat: ${res.error || 'Konfigurasi kosong'}`);
       }

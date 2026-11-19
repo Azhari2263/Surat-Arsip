@@ -120,27 +120,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <div className="absolute -top-24 -left-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Top Bar / Institutional Identity */}
-      <header className="relative z-10 w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 text-xs text-slate-300 font-medium">
-          <Building2 className="w-4 h-4 text-amber-400" />
+      <header className="relative z-10 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 pt-3.5 sm:pt-4 pb-1 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-xs text-slate-300 font-medium">
+          <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
           <span className="hidden sm:inline">Badan Pusat Statistik</span>
           <span className="text-slate-500 hidden sm:inline">•</span>
           <span className="text-amber-300 font-semibold">Provinsi Kalimantan Barat</span>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300 backdrop-blur-md shadow-xs">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300 backdrop-blur-md shadow-xs shrink-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="font-mono font-semibold">Unit 6100</span>
         </div>
       </header>
 
       {/* Main Centered Card Container */}
-      <main className="relative z-10 w-full max-w-md mx-auto px-4 sm:px-6 my-auto py-6 sm:py-8 flex items-center justify-center">
-        <div className="w-full bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl shadow-slate-950/30 border border-white/30 p-7 sm:p-9 transition-all duration-300 animate-in fade-in zoom-in-95">
+      <main className="relative z-10 w-full max-w-md mx-auto px-4 sm:px-6 my-auto py-3 sm:py-5 flex items-center justify-center">
+        <div className="w-full bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl shadow-slate-950/30 border border-white/30 p-6 sm:p-7 transition-all duration-300 animate-in fade-in zoom-in-95">
           
           {/* Logo BPS & Header */}
           <div className="flex flex-col items-center text-center">
-            <div className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl bg-white p-2.5 shadow-md border border-slate-200/90 flex items-center justify-center transition-transform duration-300 hover:scale-105">
+            <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-white p-2 shadow-md border border-slate-200/90 flex items-center justify-center transition-transform duration-300 hover:scale-105">
               <img
                 src="/BPS.png"
                 alt="Logo BPS"
@@ -156,12 +156,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               />
             </div>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wider uppercase bg-blue-50 text-[#0f4c82] border border-blue-200/70 mt-4 mb-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wider uppercase bg-blue-50 text-[#0f4c82] border border-blue-200/70 mt-3 mb-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#0f4c82]" />
               <span>Masuk Ke Sistem</span>
             </span>
 
-            <h1 className="text-xl sm:text-2xl font-black font-heading text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-lg sm:text-xl font-black font-heading text-slate-900 tracking-tight leading-tight">
               Naskah Dinas & Arsip Digital
             </h1>
             <p className="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
@@ -186,9 +186,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           )}
 
           {/* Form Login */}
-          <form onSubmit={handleManualLogin} className="mt-5 space-y-4 text-xs">
+          <form onSubmit={handleManualLogin} className="mt-4 space-y-3.5 text-xs">
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">
+              <label className="block font-bold text-slate-700 mb-1">
                 Username
               </label>
               <div className="relative">
@@ -202,13 +202,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Masukkan username"
                   autoComplete="username"
-                  className="w-full pl-10 pr-4 py-2.5 sm:py-3 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-white focus:bg-white focus:border-[#0f4c82] focus:ring-3 focus:ring-blue-100 outline-none transition-all duration-200 placeholder:text-slate-400 text-slate-900 font-medium shadow-2xs"
+                  className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-white focus:bg-white focus:border-[#0f4c82] focus:ring-3 focus:ring-blue-100 outline-none transition-all duration-200 placeholder:text-slate-400 text-slate-900 font-medium shadow-2xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1.5">
+              <label className="block font-bold text-slate-700 mb-1">
                 Kata Sandi
               </label>
               <div className="relative">
@@ -222,7 +222,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan kata sandi akun"
                   autoComplete="current-password"
-                  className="w-full pl-10 pr-11 py-2.5 sm:py-3 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-white focus:bg-white focus:border-[#0f4c82] focus:ring-3 focus:ring-blue-100 outline-none transition-all duration-200 placeholder:text-slate-400 text-slate-900 font-medium shadow-2xs"
+                  className="w-full pl-10 pr-11 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-white focus:bg-white focus:border-[#0f4c82] focus:ring-3 focus:ring-blue-100 outline-none transition-all duration-200 placeholder:text-slate-400 text-slate-900 font-medium shadow-2xs"
                 />
                 <button
                   type="button"
@@ -238,7 +238,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <button
               type="submit"
               disabled={isAuthenticating}
-              className="w-full py-3 sm:py-3.5 px-4 rounded-xl font-bold text-white text-xs sm:text-sm bg-gradient-to-r from-[#0f4c82] via-[#1a6bb5] to-[#1a7a4a] hover:opacity-95 active:scale-[0.99] shadow-md shadow-blue-900/15 hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer mt-3 disabled:opacity-50"
+              className="w-full py-2.5 sm:py-3 px-4 rounded-xl font-bold text-white text-xs sm:text-sm bg-gradient-to-r from-[#0f4c82] via-[#1a6bb5] to-[#1a7a4a] hover:opacity-95 active:scale-[0.99] shadow-md shadow-blue-900/15 hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-50"
             >
               {isAuthenticating ? (
                 <>
@@ -277,7 +277,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-4 text-center text-xs text-slate-400">
+      <footer className="relative z-10 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-3 text-center text-xs text-slate-400">
         <p className="font-medium text-slate-300">
           Badan Pusat Statistik Provinsi Kalimantan Barat © 2026
         </p>

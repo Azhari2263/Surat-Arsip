@@ -361,37 +361,37 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
     <div className="space-y-5">
       
       {/* Header Info Banner */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
               Alur Timeline Verifikasi & Kendali Mutu Naskah Dinas
             </h2>
-            <span className="text-xs font-semibold text-slate-500 font-mono tabular-nums">
+            <span className="text-xs font-semibold text-slate-500 font-mono tabular-nums whitespace-nowrap">
               ({filteredList.length} Berkas)
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
             Pemeriksaan berurutan: Pengajuan Draf → Penugasan Verifikator → Telaah Kearsipan 5 Aspek → Keputusan Koreksi → Pengesahan TTE → Arsip Digital.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           {currentUser.allowedTabs.includes('pengajuan') && onNavigateToPengajuan && (
             <button
               onClick={onNavigateToPengajuan}
-              className="flex-1 sm:flex-none px-3.5 py-2 bg-[#0f4c82] hover:bg-[#0b3860] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2 bg-[#0f4c82] hover:bg-[#0b3860] text-white text-xs font-bold rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="w-4 h-4 shrink-0" />
               <span>Ajukan Draf Baru</span>
             </button>
           )}
           {currentUser.role === 'ADMIN' && onOpenSetupDatabase && (
             <button
               onClick={onOpenSetupDatabase}
-              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+              <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
               <span className="hidden sm:inline">Database Spreadsheet</span>
             </button>
           )}
@@ -399,9 +399,9 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
@@ -412,7 +412,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           <div className="flex items-center gap-1.5 text-xs text-slate-500 shrink-0 font-medium">
             <Filter className="w-3.5 h-3.5" />
             <span>Status:</span>
@@ -420,7 +420,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-10 text-xs px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-all cursor-pointer"
+            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-all cursor-pointer flex-1 sm:flex-none min-w-0"
           >
             <option value="all">Semua Status</option>
             <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
@@ -434,7 +434,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           <select
             value={filterUnit}
             onChange={(e) => setFilterUnit(e.target.value)}
-            className="h-10 text-xs px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-all cursor-pointer"
+            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-all cursor-pointer flex-1 sm:flex-none min-w-0"
           >
             <option value="all">Semua Unit Kerja</option>
             {unitFilterOptions.map((unit) => (
@@ -504,7 +504,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
             return (
               <div
                 key={item.id}
-                className="bg-white rounded-2xl border border-slate-200/90 hover:border-blue-300 p-4.5 sm:p-5.5 shadow-xs transition-all hover:shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+                className="bg-white rounded-2xl border border-slate-200/90 hover:border-blue-300 p-4 sm:p-5 shadow-xs transition-all hover:shadow-md flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5"
               >
                 {/* Left: Metadata info */}
                 <div className="space-y-1.5 flex-1 min-w-0">
@@ -565,7 +565,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                 </div>
 
                 {/* Right: Quick Actions & Timeline Button */}
-                <div className="flex items-center gap-2 w-full md:w-auto shrink-0 justify-end pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
+                <div className="flex items-center gap-2 w-full lg:w-auto lg:max-w-[52%] shrink-0 justify-end pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 flex-wrap">
                   
                   {/* Buka File & Unduh Draf Word */}
                   {(() => {

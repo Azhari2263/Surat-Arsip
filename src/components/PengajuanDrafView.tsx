@@ -466,13 +466,13 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0f4c82] border border-blue-200/70 mb-2">
-            <UserCheck className="w-3.5 h-3.5 text-[#1a6bb5]" />
-            <span>Kewenangan: Konseptor Pegawai ({currentUser.nama})</span>
+      <div className="bg-white rounded-2xl p-4 sm:p-5 lg:p-6 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0f4c82] border border-blue-200/70 mb-2 max-w-full">
+            <UserCheck className="w-3.5 h-3.5 text-[#1a6bb5] shrink-0" />
+            <span className="truncate">Kewenangan: Konseptor Pegawai ({currentUser.nama})</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 font-heading">
+          <h2 className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-heading leading-snug">
             Pengajuan Draf Naskah Dinas & Permintaan Nomor Surat
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">
@@ -481,28 +481,28 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
         </div>
 
         {/* Sub-tab switcher */}
-        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-2xl border border-slate-200 self-start md:self-auto shrink-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200 self-start lg:self-auto shrink-0">
           <button
             onClick={() => setSubTab('form')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 lg:px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'form'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <PlusCircle className="w-3.5 h-3.5" />
+            <PlusCircle className="w-3.5 h-3.5 shrink-0" />
             <span>Formulir Pengajuan Terpadu</span>
           </button>
 
           <button
             onClick={() => setSubTab('timeline')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 lg:px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               subTab === 'timeline'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <ListOrdered className="w-3.5 h-3.5" />
+            <ListOrdered className="w-3.5 h-3.5 shrink-0" />
             <span>Timeline Progres Saya</span>
             <span
               className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
@@ -690,7 +690,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                       <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                         Tahapan Terpadu Pengajuan & Penerbitan:
                       </div>
-                      <div className="grid grid-cols-5 gap-2 text-center text-[11px]">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-center text-[11px]">
                         {/* Step 1: Draf Dikirim */}
                         <div
                           className={`p-2 rounded-xl border flex flex-col items-center gap-1 ${
@@ -997,12 +997,12 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
       {/* SUBTAB 1: FORMULIR PENGAJUAN DRAF TERPADU                        */}
       {/* ══════════════════════════════════════════════════════════════════ */}
       {subTab === 'form' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 mb-6 gap-3">
-            <div>
-              <h3 className="font-bold text-base text-slate-900 font-heading flex items-center gap-2">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 mb-5 gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-bold text-base text-slate-900 font-heading flex flex-wrap items-center gap-2">
                 <span>Formulir Pengajuan Draf Naskah & Permintaan Nomor Surat</span>
-                <span className="text-xs bg-blue-50 text-[#0f4c82] px-2.5 py-0.5 rounded-full border border-blue-200 font-mono">
+                <span className="text-xs bg-blue-50 text-[#0f4c82] px-2.5 py-0.5 rounded-full border border-blue-200 font-mono whitespace-nowrap">
                   Unit 6100
                 </span>
               </h3>
@@ -1013,9 +1013,9 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
             <button
               type="button"
               onClick={onNavigateToPedoman}
-              className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#0f4c82] hover:bg-blue-100 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+              className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#0f4c82] hover:bg-blue-100 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap shrink-0"
             >
-              <Info className="w-3.5 h-3.5" />
+              <Info className="w-3.5 h-3.5 shrink-0" />
               <span>Pedoman & Template Naskah</span>
             </button>
           </div>
