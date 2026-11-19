@@ -29,6 +29,7 @@ import {
   Hash,
   Send,
   HelpCircle,
+  Printer,
 } from 'lucide-react';
 import {
   AppConfig,
@@ -75,6 +76,7 @@ interface PengajuanDrafViewProps {
   onOpenRevisiModal?: (naskah: NaskahDinas) => void;
   onOpenUnggahFinalModal?: (naskah: NaskahDinas) => void;
   onTerbitkanNomorSurat?: (naskah: NaskahDinas) => void;
+  onOpenPrintReceipt?: (naskah: NaskahDinas) => void;
   onVerifikasiKeputusan?: (
     naskahId: string,
     keputusan: 'DISETUJUI' | 'PERLU_PERBAIKAN' | 'DITOLAK',
@@ -110,6 +112,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   onOpenRevisiModal,
   onOpenUnggahFinalModal,
   onTerbitkanNomorSurat,
+  onOpenPrintReceipt,
   onVerifikasiKeputusan,
   onBukaKembaliNaskah,
   onToast,
@@ -890,6 +893,17 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                                 </>
                               )}
                             </button>
+                            {onOpenPrintReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenPrintReceipt(item)}
+                                className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer"
+                                title="Cetak atau Unduh Bukti Penerbitan Nomor Surat"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Cetak / Unduh Bukti</span>
+                              </button>
+                            )}
                           </div>
                           <p className="text-indigo-800 leading-relaxed pl-5.5">
                             Nomor surat telah resmi tercatat di register keluar BPS. Silakan cantumkan nomor surat ini pada naskah, selesaikan tanda tangan resmi (TTE BSrE / tanda tangan basah), lalu unggah berkas final ke Arsip Digital.
@@ -964,6 +978,20 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                             </>
                           );
                         })()}
+
+                        {isArchived &&
+                          (item.nomorSuratDipesan || item.dokumenFinal?.nomorSuratResmi) &&
+                          onOpenPrintReceipt && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPrintReceipt(item)}
+                              className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold flex items-center gap-1.5 cursor-pointer"
+                              title="Cetak atau Unduh Bukti Penerbitan Nomor Surat"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Cetak / Unduh Bukti</span>
+                            </button>
+                          )}
 
                         <button
                           onClick={() => setSelectedTimelineNaskah(item)}
@@ -1589,6 +1617,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
             if (onOpenUnggahFinalModal) onOpenUnggahFinalModal(n);
           }}
           onTerbitkanNomorSurat={onTerbitkanNomorSurat}
+          onOpenPrintReceipt={onOpenPrintReceipt}
           onVerifikasiKeputusan={onVerifikasiKeputusan}
           onBukaKembaliNaskah={onBukaKembaliNaskah}
           onToast={onToast}

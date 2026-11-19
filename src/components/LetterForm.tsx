@@ -21,7 +21,7 @@ import { DirectFileInput } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
 
 interface LetterFormProps {
-  onSubmit: (payload: SubmitSuratPayload, simulateMonday: boolean) => Promise<void>;
+  onSubmit: (payload: SubmitSuratPayload, simulateMonday: boolean) => Promise<boolean | void>;
   emptyList: SuratKeluar[];
   preselectedKosong?: SuratKeluar | null;
   onClearPreselectedKosong?: () => void;
@@ -184,7 +184,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(
+      const ok = await onSubmit(
         {
           kodeSurat,
           kodeKlasifikasi: kodeKlasifikasi.trim().toUpperCase(),
@@ -199,6 +199,18 @@ export const LetterForm: React.FC<LetterFormProps> = ({
         },
         false
       );
+      if (ok !== false) {
+        setKodeKlasifikasi('');
+        setPerihal('');
+        setTujuan('');
+        setUploadedFile(null);
+        setSelectedKosongItem(null);
+        setErrors({});
+        if (mode === 'kosong') {
+          setMode('baru');
+          onClearPreselectedKosong?.();
+        }
+      }
     } finally {
       setIsSubmitting(false);
     }

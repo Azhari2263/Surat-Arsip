@@ -26,6 +26,7 @@ import {
   ChevronRight,
   Copy,
   Eye,
+  Printer,
 } from 'lucide-react';
 import {
   ChecklistVerifikasi,
@@ -59,6 +60,7 @@ export interface NaskahTimelineModalProps {
     checklist: ChecklistVerifikasi
   ) => void;
   onTerbitkanNomorSurat?: (naskah: NaskahDinas) => void;
+  onOpenPrintReceipt?: (naskah: NaskahDinas) => void;
   onOpenRevisiModal?: (naskah: NaskahDinas) => void;
   onOpenUnggahFinalModal?: (naskah: NaskahDinas) => void;
   onBukaKembaliNaskah?: (naskahId: string, alasan: string) => void;
@@ -73,6 +75,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
   onClose,
   onVerifikasiKeputusan,
   onTerbitkanNomorSurat,
+  onOpenPrintReceipt,
   onOpenRevisiModal,
   onOpenUnggahFinalModal,
   onBukaKembaliNaskah,
@@ -602,6 +605,17 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                         </>
                       )}
                     </button>
+                    {onOpenPrintReceipt && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPrintReceipt(naskah)}
+                        className="px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer text-xs"
+                        title="Cetak atau Unduh Bukti Penerbitan Nomor Surat"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Cetak / Unduh Bukti</span>
+                      </button>
+                    )}
                   </div>
                   <p className="text-indigo-800 mt-1 leading-relaxed">
                     Setelah naskah resmi ditandatangani oleh pimpinan/pejabat berwenang (TTE BSrE atau tanda tangan basah), konseptor mengunggah dokumen PDF final ke Arsip Digital.
@@ -677,6 +691,17 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                     </>
                   );
                 })()}
+                {(naskah.nomorSuratDipesan || naskah.dokumenFinal?.nomorSuratResmi) &&
+                  onOpenPrintReceipt && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPrintReceipt(naskah)}
+                      className="px-3.5 py-1.5 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Cetak / Unduh Bukti</span>
+                    </button>
+                  )}
                 {currentUser.role === 'ADMIN' && (
                   <button
                     onClick={() => setShowBukaKembaliModal(true)}
@@ -967,6 +992,20 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                       </>
                     )}
                   </p>
+
+                  {/* Tombol Cetak / Unduh Bukti jika nomor sudah diterbitkan */}
+                  {naskah.nomorSuratDipesan && onOpenPrintReceipt && (
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenPrintReceipt(naskah)}
+                        className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Cetak / Unduh Bukti Penerbitan Nomor Surat</span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Tombol Terbitkan Nomor untuk Verifikator yang ditunjuk dan Admin */}
                   {isWaitingNumber && canIssueNumber && (

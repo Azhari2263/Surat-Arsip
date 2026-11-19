@@ -22,6 +22,8 @@ function readUint32LE(bytes: Uint8Array, offset: number): number {
   );
 }
 
+const MAX_INFLATED_XML_BYTES = 25 * 1024 * 1024; // 25 MB batas aman anti ZIP-bomb
+
 async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === 'undefined') {
     throw new Error('Browser tidak mendukung DecompressionStream untuk pratinjau DOCX lokal.');
@@ -29,8 +31,34 @@ async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([compressed as unknown as BlobPart]).stream().pipeThrough(
     new DecompressionStream('deflate-raw')
   );
-  const buffer = await new Response(stream).arrayBuffer();
-  return new Uint8Array(buffer);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_INFLATED_XML_BYTES) {
+          await reader.cancel();
+          throw new Error('Ukuran konten dokumen terlalu besar untuk dipratinjau secara aman.');
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const out = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 /**
@@ -41,6 +69,8 @@ export async function extractZipEntryBytes(
   zipBytes: Uint8Array,
   targetPath: string
 ): Promise<Uint8Array | null> {
+  if (zipBytes.length < 22) return null;
+
   // Cari End of Central Directory signature 0x06054b50 dari akhir buffer
   const minOffset = Math.max(0, zipBytes.length - 65557);
   let eocdOffset = -1;
@@ -59,6 +89,7 @@ export async function extractZipEntryBytes(
 
   const totalEntries = readUint16LE(zipBytes, eocdOffset + 10);
   const cdOffset = readUint32LE(zipBytes, eocdOffset + 16);
+  if (cdOffset >= zipBytes.length) return null;
   const decoder = new TextDecoder('utf-8');
 
   let cursor = cdOffset;
@@ -69,23 +100,38 @@ export async function extractZipEntryBytes(
 
     const method = readUint16LE(zipBytes, cursor + 10);
     const compressedSize = readUint32LE(zipBytes, cursor + 20);
+    const uncompressedSize = readUint32LE(zipBytes, cursor + 24);
     const fileNameLen = readUint16LE(zipBytes, cursor + 28);
     const extraLen = readUint16LE(zipBytes, cursor + 30);
     const commentLen = readUint16LE(zipBytes, cursor + 32);
     const localHeaderOffset = readUint32LE(zipBytes, cursor + 42);
 
+    const entryMetaEnd = cursor + 46 + fileNameLen + extraLen + commentLen;
+    if (entryMetaEnd > zipBytes.length) break;
+
     const fileName = decoder.decode(zipBytes.slice(cursor + 46, cursor + 46 + fileNameLen));
-    cursor += 46 + fileNameLen + extraLen + commentLen;
+    cursor = entryMetaEnd;
 
     if (fileName === targetPath) {
+      if (localHeaderOffset + 30 > zipBytes.length) return null;
       const localSig = readUint32LE(zipBytes, localHeaderOffset);
       if (localSig !== 0x04034b50) return null;
       const localNameLen = readUint16LE(zipBytes, localHeaderOffset + 26);
       const localExtraLen = readUint16LE(zipBytes, localHeaderOffset + 28);
       const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+      if (dataStart > zipBytes.length || dataStart + compressedSize > zipBytes.length) {
+        return null;
+      }
+      if (uncompressedSize > MAX_INFLATED_XML_BYTES) {
+        throw new Error('Ukuran konten dokumen terlalu besar untuk dipratinjau secara aman.');
+      }
+
       const compressedSlice = zipBytes.slice(dataStart, dataStart + compressedSize);
 
       if (method === 0) {
+        if (compressedSlice.byteLength > MAX_INFLATED_XML_BYTES) {
+          throw new Error('Ukuran konten dokumen terlalu besar untuk dipratinjau secara aman.');
+        }
         return compressedSlice;
       }
       if (method === 8) {

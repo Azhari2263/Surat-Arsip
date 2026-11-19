@@ -121,6 +121,7 @@ import {
   isRealDriveFileId,
   extractDriveFileId,
 } from './utils/googleDriveSync';
+import { buildSuratReceiptFromNaskah, ReceiptExtraMeta } from './utils/receiptPdf';
 
 const STORAGE_KEY_NOTIFIKASI = 'bps_kalbar_notifikasi_v1';
 const STORAGE_KEY_AUDIT_PENGHAPUSAN = 'bps_kalbar_audit_penghapusan_v1';
@@ -358,7 +359,10 @@ export default function App() {
   const [selectedForFinal, setSelectedForFinal] = useState<NaskahDinas | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showSetupDatabase, setShowSetupDatabase] = useState(false);
-  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [printReceiptData, setPrintReceiptData] = useState<{
+    surat: SuratKeluar;
+    naskahMeta?: ReceiptExtraMeta;
+  } | null>(null);
 
   // In-App Real-Time Activity Notifications State
   const [notifications, setNotifications] = useState<AktivitasNotifikasi[]>(() => {
@@ -535,18 +539,20 @@ export default function App() {
           });
         }
 
-        // Surat Keluar Auto-Sync
-        if (Array.isArray(res.suratList)) {
-          setSuratList(res.suratList);
-          saveStoredSuratList(res.suratList);
-        }
+        // Surat Keluar & Arsip Auto-Sync (hanya saat pengguna telah terautentikasi)
+        if (currentUser) {
+          if (Array.isArray(res.suratList)) {
+            setSuratList(res.suratList);
+            saveStoredSuratList(res.suratList);
+          }
 
-        // Arsip Digital & Google Drive Archive Auto-Sync
-        if (Array.isArray(res.arsipList)) {
-          setArsipSheetList(res.arsipList);
-        }
-        if (Array.isArray(res.driveFiles)) {
-          setDriveFilesList(res.driveFiles);
+          // Arsip Digital & Google Drive Archive Auto-Sync
+          if (Array.isArray(res.arsipList)) {
+            setArsipSheetList(res.arsipList);
+          }
+          if (Array.isArray(res.driveFiles)) {
+            setDriveFilesList(res.driveFiles);
+          }
         }
 
         // Users Auto-Sync
@@ -558,7 +564,15 @@ export default function App() {
             const fresh = res.userList!.find(
               (u) => u.id === curr.id || u.username.toLowerCase() === curr.username.toLowerCase()
             );
-            if (!fresh) return curr;
+            if (!fresh) {
+              if (curr.role !== 'ADMIN') {
+                clearAuthSessionStorage();
+                setSessionExpiredMessage('Akun Anda tidak lagi terdaftar di database pengguna.');
+                window.location.hash = '#/login';
+                return null;
+              }
+              return curr;
+            }
             if (fresh.statusAktif === false) {
               clearAuthSessionStorage();
               setSessionExpiredMessage('Akun Anda telah dinonaktifkan oleh Administrator.');
@@ -569,8 +583,8 @@ export default function App() {
           });
         }
 
-        // Naskah Dinas Auto-Sync with Real-Time Activity Notification Generator (local-only to prevent log spam)
-        if (Array.isArray(res.naskahList)) {
+        // Naskah Dinas Auto-Sync with Real-Time Activity Notification Generator (hanya saat pengguna login)
+        if (currentUser && Array.isArray(res.naskahList)) {
           const freshList = res.naskahList;
           const prevMap = previousNaskahMapRef.current;
 
@@ -656,8 +670,8 @@ export default function App() {
           });
         }
 
-        // Merge activity logs if available from Google Sheets (with proper field mapping & deduplication)
-        if (Array.isArray(res.activityLogs) && res.activityLogs.length > 0) {
+        // Merge activity logs if available from Google Sheets (hanya saat pengguna login)
+        if (currentUser && Array.isArray(res.activityLogs) && res.activityLogs.length > 0) {
           setNotifications((prevNotifs) => {
             const existingIds = new Set(prevNotifs.map((n) => n.id));
             const existingSignatures = new Set(
@@ -835,7 +849,7 @@ export default function App() {
     setSelectedForFinal(null);
     setShowSettings(false);
     setShowSetupDatabase(false);
-    setShowPrintModal(false);
+    setPrintReceiptData(null);
     setLastSubmittedSurat(null);
     setPreselectedKosong(null);
   };
@@ -888,6 +902,7 @@ export default function App() {
   };
 
   const handleSelectUserRole = (user: UserProfile) => {
+    if (!currentUser || currentUser.role !== 'ADMIN') return;
     previousNaskahMapRef.current = new Map();
     serverNextNomorRef.current = undefined;
     resetSensitiveTransientState();
@@ -1296,10 +1311,14 @@ export default function App() {
   const handlePengajuanDraf = (
     data: Omit<NaskahDinas, 'id' | 'nomorRegistrasi' | 'status' | 'riwayatVersi' | 'riwayatVerifikasi' | 'waktuUpdate'>
   ) => {
+    if (!currentUser || !currentUser.allowedTabs.includes('pengajuan')) {
+      showToast('✕ Anda tidak memiliki kewenangan mengajukan draf naskah dinas.');
+      return;
+    }
     const payloadWithCreator = {
       ...data,
-      konseptorId: data.konseptorId || currentUser?.id,
-      konseptorUsername: data.konseptorUsername || currentUser?.username,
+      konseptorId: data.konseptorId || currentUser.id,
+      konseptorUsername: data.konseptorUsername || currentUser.username,
     };
     const { updatedList, newNaskah } = addNaskahDinas(payloadWithCreator, naskahList, {
       minNextNomor: serverNextNomorRef.current,
@@ -1369,6 +1388,17 @@ export default function App() {
     checklist: ChecklistVerifikasi
   ) => {
     if (!currentUser) return;
+    const targetNaskah = naskahList.find((n) => n.id === naskahId);
+    const isAllowedVerifier =
+      currentUser.role === 'ADMIN' ||
+      currentUser.role === 'ARSIPARIS' ||
+      (currentUser.role.startsWith('VERIFIKATOR_') &&
+        Boolean(targetNaskah) &&
+        isNaskahAssignedToVerifikator(targetNaskah!, currentUser, config.pemetaanVerifikator));
+    if (!isAllowedVerifier) {
+      showToast('✕ Anda tidak memiliki kewenangan memverifikasi naskah dinas ini.');
+      return;
+    }
     const { updatedList, updatedNaskah } = updateVerifikasiNaskah(
       naskahId,
       keputusan,
@@ -1581,6 +1611,15 @@ export default function App() {
     diunggahOleh: string,
     catatanPerbaikan: string
   ) => {
+    if (!currentUser) return;
+    const targetNaskah = naskahList.find((n) => n.id === naskahId);
+    const canRevise =
+      currentUser.role === 'ADMIN' ||
+      (Boolean(targetNaskah) && isNaskahOwnedByKonseptor(targetNaskah!, currentUser));
+    if (!canRevise) {
+      showToast('✕ Anda tidak memiliki kewenangan mengunggah revisi untuk naskah ini.');
+      return;
+    }
     const { updatedList } = uploadRevisiNaskah(
       naskahId,
       file,
@@ -1646,7 +1685,16 @@ export default function App() {
   };
 
   const handleSubmitFinal = (naskahId: string, dokumenFinal: DokumenFinal) => {
+    if (!currentUser) return;
     const targetNaskah = naskahList.find((n) => n.id === naskahId);
+    const canUploadFinal =
+      currentUser.role === 'ADMIN' ||
+      currentUser.role === 'ARSIPARIS' ||
+      (Boolean(targetNaskah) && isNaskahOwnedByKonseptor(targetNaskah!, currentUser));
+    if (!canUploadFinal) {
+      showToast('✕ Anda tidak memiliki kewenangan mengunggah dokumen final untuk naskah ini.');
+      return;
+    }
 
     const { updatedList } = arsipkanNaskahFinal(
       naskahId,
@@ -1720,6 +1768,15 @@ export default function App() {
   };
 
   const handleUpdateNaskah = (updated: NaskahDinas) => {
+    if (!currentUser) return;
+    const existing = naskahList.find((n) => n.id === updated.id);
+    const canEdit =
+      currentUser.role === 'ADMIN' ||
+      (Boolean(existing) && isNaskahOwnedByKonseptor(existing!, currentUser));
+    if (!canEdit) {
+      showToast('✕ Anda tidak memiliki kewenangan mengubah data naskah dinas ini.');
+      return;
+    }
     const { updatedList } = updateNaskahMetadata(updated.id, updated, naskahList);
     setNaskahList(updatedList);
     if (config.appsScriptUrl) {
@@ -1807,7 +1864,11 @@ export default function App() {
       targetKonseptorUsername: naskah.konseptorUsername,
     });
 
-    if (!driveRes.success && driveFileIds.length > 0) {
+    if (!sheetSuccess) {
+      showToast(
+        `⚠ Naskah ${naskah.nomorRegistrasi} dihapus lokal, namun penghapusan di Google Spreadsheet belum berhasil.`
+      );
+    } else if (!driveRes.success && driveFileIds.length > 0) {
       showToast(
         `⚠ Naskah dihapus dari spreadsheet, namun pembersihan file Google Drive terkendala: ${driveRes.error || 'Periksa izin folder Drive'}`
       );
@@ -1819,6 +1880,10 @@ export default function App() {
   };
 
   const handleUpdateArsip = (naskahId: string, updatedDoc: DokumenFinal) => {
+    if (!currentUser || (currentUser.role !== 'ADMIN' && currentUser.role !== 'ARSIPARIS')) {
+      showToast('✕ Hanya Administrator dan Arsiparis yang berwenang memperbarui metadata arsip.');
+      return;
+    }
     const { updatedList } = updateArsipMetadata(naskahId, updatedDoc, naskahList);
     setNaskahList(updatedList);
     saveStoredNaskahList(updatedList);
@@ -2054,6 +2119,26 @@ export default function App() {
   };
 
   const handleSaveUser = async (userToSave: UserProfile): Promise<boolean> => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('✕ Hanya Administrator yang berwenang mengelola akun pengguna.');
+      return false;
+    }
+
+    const activeAdmins = userList.filter((u) => u.role === 'ADMIN' && u.statusAktif !== false);
+    const existingTarget = userList.find(
+      (u) => u.id === userToSave.id || u.username.toLowerCase() === userToSave.username.toLowerCase()
+    );
+    if (
+      existingTarget &&
+      existingTarget.role === 'ADMIN' &&
+      existingTarget.statusAktif !== false &&
+      activeAdmins.length <= 1 &&
+      (userToSave.role !== 'ADMIN' || userToSave.statusAktif === false)
+    ) {
+      showToast('✕ Sistem harus memiliki minimal satu akun Administrator yang aktif.');
+      return false;
+    }
+
     const updated = addUserItem(userToSave, userList);
     setUserList(updated);
     saveStoredUserList(updated);
@@ -2087,6 +2172,23 @@ export default function App() {
   };
 
   const handleDeleteUser = async (userId: string, username: string): Promise<boolean> => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('✕ Hanya Administrator yang berwenang menghapus akun pengguna.');
+      return false;
+    }
+    if (userId === currentUser.id || username.toLowerCase() === currentUser.username.toLowerCase()) {
+      showToast('✕ Anda tidak dapat menghapus akun Administrator yang sedang aktif digunakan.');
+      return false;
+    }
+    const targetUser = userList.find(
+      (u) => u.id === userId || u.username.toLowerCase() === username.toLowerCase()
+    );
+    const activeAdmins = userList.filter((u) => u.role === 'ADMIN' && u.statusAktif !== false);
+    if (targetUser && targetUser.role === 'ADMIN' && targetUser.statusAktif !== false && activeAdmins.length <= 1) {
+      showToast('✕ Tidak dapat menghapus satu-satunya akun Administrator aktif.');
+      return false;
+    }
+
     const updated = deleteUserItem(userId, userList);
     setUserList(updated);
     saveStoredUserList(updated);
@@ -2139,10 +2241,13 @@ export default function App() {
     }
     showToast(`✔ Nomor surat #${item.nomorUrut} (${item.nomorSuratLengkap}) berhasil dihapus.`);
   };
-  const handleSubmitSurat = async (payload: SubmitSuratPayload, simulateMonday: boolean) => {
+  const handleSubmitSurat = async (
+    payload: SubmitSuratPayload,
+    simulateMonday: boolean
+  ): Promise<boolean> => {
     if (currentUser?.role === 'VIEWER') {
       showToast('✕ Akun Viewer tidak diizinkan mengambil nomor surat.');
-      return;
+      return false;
     }
 
     const outcome = await submitSuratWithConflictResync(payload, config, suratList, simulateMonday, {
@@ -2167,8 +2272,6 @@ export default function App() {
     if (outcome.ok && outcome.result.success && outcome.result.data) {
       setLastSubmittedSurat(outcome.result);
       setPreselectedKosong(null);
-      setPenomoranSubTab('register');
-      navigateTo('penomoran', 'register');
 
       if (outcome.resynced && outcome.previousOccupiedNomor) {
         showToast(
@@ -2181,9 +2284,19 @@ export default function App() {
       } else {
         showToast(`✔ Nomor surat ${outcome.result.data.nomorSuratLengkap} berhasil diterbitkan!`);
       }
+      return true;
     } else {
       showToast(`✕ Gagal: ${outcome.result.error || outcome.error || 'Terjadi kesalahan sistem'}`);
+      return false;
     }
+  };
+
+  const handleOpenPrintReceiptForNaskah = (naskah: NaskahDinas) => {
+    const built = buildSuratReceiptFromNaskah(naskah, suratList, config);
+    setPrintReceiptData({
+      surat: built.surat,
+      naskahMeta: built.meta,
+    });
   };
 
   const handleResetPenomoran = () => {
@@ -2210,6 +2323,10 @@ export default function App() {
   };
 
   const handleSaveConfig = async (newConfig: AppConfig) => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('✕ Hanya Administrator yang berwenang mengubah konfigurasi sistem.');
+      return;
+    }
     lastConfigMutationAtRef.current = Date.now();
     const normalizedUrl = newConfig.appsScriptUrl?.trim()
       ? normalizeAppsScriptUrl(newConfig.appsScriptUrl)
@@ -2303,11 +2420,19 @@ export default function App() {
   };
 
   const handleRestoreData = (newList: SuratKeluar[]) => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('✕ Hanya Administrator yang berwenang memulihkan data sistem.');
+      return;
+    }
     setSuratList(newList);
     saveStoredSuratList(newList);
   };
 
   const handleResetData = () => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('✕ Hanya Administrator yang berwenang mereset data sistem.');
+      return;
+    }
     setSuratList(INITIAL_SURAT_LIST);
     saveStoredSuratList(INITIAL_SURAT_LIST);
     setNaskahList(INITIAL_NASKAH_LIST);
@@ -2466,6 +2591,7 @@ export default function App() {
             onOpenRevisiModal={(naskah) => setSelectedForRevisi(naskah)}
             onOpenUnggahFinalModal={(naskah) => setSelectedForFinal(naskah)}
             onTerbitkanNomorSurat={handleTerbitkanNomorSurat}
+            onOpenPrintReceipt={handleOpenPrintReceiptForNaskah}
             onVerifikasiKeputusan={handleVerifikasiKeputusan}
             onBukaKembaliNaskah={handleBukaKembaliNaskah}
             onToast={showToast}
@@ -2480,6 +2606,7 @@ export default function App() {
             config={config}
             onVerifikasiKeputusan={handleVerifikasiKeputusan}
             onTerbitkanNomorSurat={handleTerbitkanNomorSurat}
+            onOpenPrintReceipt={handleOpenPrintReceiptForNaskah}
             onBukaKembaliNaskah={handleBukaKembaliNaskah}
             onOpenRevisiModal={(naskah) => setSelectedForRevisi(naskah)}
             onOpenUnggahFinalModal={(naskah) => setSelectedForFinal(naskah)}
@@ -2653,7 +2780,13 @@ export default function App() {
                       wasMondayPlaceholderCreated={lastSubmittedSurat.wasMondayPlaceholderCreated}
                       mondayPlaceholderNomor={lastSubmittedSurat.mondayPlaceholderNomor}
                       onReset={handleResetPenomoran}
-                      onOpenPrint={() => setShowPrintModal(true)}
+                      onOpenPrint={() =>
+                        lastSubmittedSurat?.data &&
+                        setPrintReceiptData({
+                          surat: lastSubmittedSurat.data,
+                          naskahMeta: { sumber: 'LANGSUNG' },
+                        })
+                      }
                       onToast={showToast}
                     />
                   ) : (
@@ -2711,7 +2844,7 @@ export default function App() {
                 <a
                   href={`https://docs.google.com/spreadsheets/d/${config.spreadsheetId}/edit`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-[#1a6bb5] hover:underline flex items-center gap-1 font-medium whitespace-nowrap"
                 >
                   <span>Buka Google Sheets</span>
@@ -2791,12 +2924,14 @@ export default function App() {
         />
       )}
 
-      {/* Print Receipt Modal for Penomoran */}
-      {showPrintModal && lastSubmittedSurat?.data && (
+      {/* Print Receipt Modal for Penomoran & Pengajuan Draf */}
+      {printReceiptData && (
         <PrintReceiptModal
-          surat={lastSubmittedSurat.data}
+          surat={printReceiptData.surat}
           config={config}
-          onClose={() => setShowPrintModal(false)}
+          naskahMeta={printReceiptData.naskahMeta}
+          onClose={() => setPrintReceiptData(null)}
+          onToast={showToast}
         />
       )}
 

@@ -21,7 +21,14 @@ import {
 } from 'lucide-react';
 import { AppConfig, RiwayatPenghapusanAudit, SuratKeluar, UserProfile, UserRole } from '../types';
 import { DAFTAR_TIM_KERJA, DEFAULT_PEMETAAN_VERIFIKATOR } from '../data/bpsClassifications';
-import { syncSaveSpreadsheetConfig, fetchSpreadsheetConfig, normalizeAppsScriptUrl } from '../utils/apiSync';
+import {
+  syncSaveSpreadsheetConfig,
+  fetchSpreadsheetConfig,
+  normalizeAppsScriptUrl,
+  isValidAppsScriptUrl,
+} from '../utils/apiSync';
+import { isValidSuratRow } from '../utils/storage';
+import { stripDangerousKeys } from '../utils/securityHelpers';
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -249,15 +256,81 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 10 * 1024 * 1024) {
+      onToast('✕ Ukuran file JSON backup melebihi batas aman (maks. 10 MB).');
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const content = event.target?.result as string;
-        const parsed = JSON.parse(content);
-        if (parsed.suratList && Array.isArray(parsed.suratList)) {
-          onRestoreData(parsed.suratList);
-          if (parsed.config) onSaveConfig(parsed.config);
-          onToast('✔ Data arsip berhasil dipulihkan dari backup!');
+        const parsed = stripDangerousKeys(JSON.parse(content));
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.suratList)) {
+          const validSurat = parsed.suratList.filter((row: any) =>
+            isValidSuratRow(row)
+          ) as SuratKeluar[];
+          if (parsed.suratList.length > 0 && validSurat.length === 0) {
+            onToast('✕ File backup tidak memuat baris data surat yang valid.');
+            return;
+          }
+          onRestoreData(validSurat);
+
+          if (parsed.config && typeof parsed.config === 'object' && !Array.isArray(parsed.config)) {
+            const rawCfg = parsed.config as Partial<AppConfig>;
+            const sanitizedConfig: AppConfig = {
+              ...config,
+              ...(typeof rawCfg.spreadsheetId === 'string' && rawCfg.spreadsheetId.trim()
+                ? { spreadsheetId: rawCfg.spreadsheetId.trim() }
+                : {}),
+              ...(typeof rawCfg.appsScriptUrl === 'string' &&
+              (!rawCfg.appsScriptUrl.trim() || isValidAppsScriptUrl(rawCfg.appsScriptUrl))
+                ? {
+                    appsScriptUrl: rawCfg.appsScriptUrl.trim()
+                      ? normalizeAppsScriptUrl(rawCfg.appsScriptUrl)
+                      : '',
+                  }
+                : {}),
+              ...(typeof rawCfg.kodeUnit === 'string' && rawCfg.kodeUnit.trim()
+                ? { kodeUnit: rawCfg.kodeUnit.trim() }
+                : {}),
+              ...(typeof rawCfg.nomorBaruMulaiDari === 'number' &&
+              Number.isFinite(rawCfg.nomorBaruMulaiDari) &&
+              rawCfg.nomorBaruMulaiDari > 0
+                ? { nomorBaruMulaiDari: Math.floor(rawCfg.nomorBaruMulaiDari) }
+                : {}),
+              ...(typeof rawCfg.whatsappAdmin === 'string' && rawCfg.whatsappAdmin.trim()
+                ? { whatsappAdmin: rawCfg.whatsappAdmin.replace(/\D/g, '') || config.whatsappAdmin }
+                : {}),
+              ...(typeof rawCfg.enableMondayRule === 'boolean'
+                ? { enableMondayRule: rawCfg.enableMondayRule }
+                : {}),
+              ...(typeof rawCfg.googleDriveFolderId === 'string' && rawCfg.googleDriveFolderId.trim()
+                ? { googleDriveFolderId: rawCfg.googleDriveFolderId.trim() }
+                : {}),
+              ...(typeof rawCfg.syncIntervalSeconds === 'number' &&
+              Number.isFinite(rawCfg.syncIntervalSeconds) &&
+              rawCfg.syncIntervalSeconds >= 5
+                ? { syncIntervalSeconds: Math.floor(rawCfg.syncIntervalSeconds) }
+                : {}),
+              ...(Array.isArray(rawCfg.daftarTimKerja)
+                ? {
+                    daftarTimKerja: rawCfg.daftarTimKerja
+                      .map((t) => String(t || '').trim())
+                      .filter(Boolean),
+                  }
+                : {}),
+              ...(rawCfg.pemetaanVerifikator &&
+              typeof rawCfg.pemetaanVerifikator === 'object' &&
+              !Array.isArray(rawCfg.pemetaanVerifikator)
+                ? { pemetaanVerifikator: rawCfg.pemetaanVerifikator }
+                : {}),
+            };
+            onSaveConfig(sanitizedConfig);
+          }
+
+          onToast(`✔ Data arsip berhasil dipulihkan dari backup (${validSurat.length} baris valid)!`);
           onClose();
         } else {
           onToast('✕ Format file JSON backup tidak valid.');
@@ -387,7 +460,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <a
                     href={`https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                   >
                     <span>Buka Sheet</span>
@@ -511,7 +584,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <a
                         href={`https://drive.google.com/drive/folders/${googleDriveFolderId}`}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] text-[#0f4c82] hover:underline font-semibold"
                       >
                         <span>Buka Drive</span>

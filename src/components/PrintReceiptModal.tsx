@@ -2,41 +2,74 @@ import React from 'react';
 import { Printer, X, Download, ShieldCheck } from 'lucide-react';
 import { SuratKeluar, AppConfig } from '../types';
 import { formatTanggalIndo, formatTanggalWaktuIndo } from '../utils/storage';
+import {
+  downloadReceiptPdf,
+  printReceiptHtml,
+  ReceiptExtraMeta,
+} from '../utils/receiptPdf';
 
 interface PrintReceiptModalProps {
   surat: SuratKeluar;
   config: AppConfig;
+  naskahMeta?: ReceiptExtraMeta;
   onClose: () => void;
+  onToast?: (msg: string) => void;
 }
 
 export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
   surat,
   config,
+  naskahMeta,
   onClose,
+  onToast,
 }) => {
   const handlePrint = () => {
-    window.print();
+    const ok = printReceiptHtml(surat, config, naskahMeta);
+    if (!ok) {
+      onToast?.('⚠ Gagal membuka dialog cetak. Silakan gunakan tombol Unduh Bukti (PDF).');
+    }
+  };
+
+  const handleDownloadPdf = () => {
+    const res = downloadReceiptPdf(surat, config, naskahMeta);
+    if (res.ok) {
+      onToast?.(`✔ Bukti penerbitan nomor surat berhasil diunduh (${res.filename})`);
+    } else {
+      onToast?.(`✕ ${res.error || 'Gagal mengunduh bukti penerbitan nomor surat.'}`);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[95vh] overflow-y-auto">
         
         {/* Top Control Bar (Hidden on print) */}
-        <div className="no-print flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-6">
           <div className="flex items-center gap-2">
             <Printer className="w-5 h-5 text-[#0f4c82]" />
-            <h3 className="text-base font-bold text-slate-900">Cetak Bukti Pengambilan Nomor Surat</h3>
+            <h3 className="text-base font-bold text-slate-900">
+              Cetak / Unduh Bukti Penerbitan Nomor Surat
+            </h3>
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+              type="button"
+              onClick={handleDownloadPdf}
+              className="px-3.5 py-2 rounded-xl bg-[#1a7a4a] hover:bg-[#15633c] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
             >
-              <Printer className="w-4 h-4" />
-              <span>Cetak / Simpan PDF</span>
+              <Download className="w-4 h-4" />
+              <span>Unduh Bukti (PDF)</span>
             </button>
             <button
+              type="button"
+              onClick={handlePrint}
+              className="px-3.5 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak</span>
+            </button>
+            <button
+              type="button"
               onClick={onClose}
               className="p-2 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
             >
@@ -76,7 +109,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 Jl. Sutan Syahrir No. 24/42, Pontianak 78116 · Telp: (0561) 732049
               </p>
               <p className="text-[10px] text-slate-500 font-mono-tabular">
-                Email: bps6100@bps.go.id · Website: kalbar.bps.go.id · Unit Kerja: {config.kodeUnit}
+                Email: bps6100@bps.go.id · Website: kalbar.bps.go.id · Unit Kerja: {config.kodeUnit || '6100'}
               </p>
             </div>
             <div className="w-16 h-16 shrink-0 hidden sm:block" />
@@ -88,7 +121,9 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               TANDA BUKTI PENERBITAN NOMOR SURAT KELUAR
             </h3>
             <p className="text-[11px] text-slate-500 font-mono-tabular">
-              ID Registrasi: {surat.id} · Waktu Input: {formatTanggalWaktuIndo(surat.waktuInput)}
+              ID Registrasi: {surat.id}
+              {naskahMeta?.nomorRegistrasi ? ` · No. Reg Draf: ${naskahMeta.nomorRegistrasi}` : ''}
+              {' · '}Waktu Input: {formatTanggalWaktuIndo(surat.waktuInput)}
             </p>
           </div>
 
@@ -107,8 +142,22 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             <tbody>
               <tr className="divide-x divide-slate-200">
                 <td className="w-1/3 p-2.5 bg-slate-50 font-semibold text-slate-700">Nomor Urut Register</td>
-                <td className="p-2.5 font-bold font-mono-tabular">#{surat.nomorUrut}</td>
+                <td className="p-2.5 font-bold font-mono-tabular">
+                  {surat.nomorUrut ? `#${surat.nomorUrut}` : '—'}
+                </td>
               </tr>
+              {naskahMeta?.nomorRegistrasi && (
+                <tr className="divide-x divide-slate-200">
+                  <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Nomor Registrasi Draf</td>
+                  <td className="p-2.5 font-bold font-mono-tabular">{naskahMeta.nomorRegistrasi}</td>
+                </tr>
+              )}
+              {naskahMeta?.jenisNaskah && (
+                <tr className="divide-x divide-slate-200">
+                  <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Jenis Naskah Dinas</td>
+                  <td className="p-2.5 font-medium">{naskahMeta.jenisNaskah}</td>
+                </tr>
+              )}
               <tr className="divide-x divide-slate-200">
                 <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Sifat / Kode Surat</td>
                 <td className="p-2.5 font-medium">{surat.kodeSurat} ({surat.kodeSurat === 'B' ? 'Biasa' : surat.kodeSurat === 'K' ? 'Khusus' : 'Rahasia'})</td>
@@ -137,6 +186,12 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
                 <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Tim Kerja / Fungsi</td>
                 <td className="p-2.5 font-medium">{surat.timKerja}</td>
               </tr>
+              {naskahMeta?.verifikatorDitunjuk && (
+                <tr className="divide-x divide-slate-200">
+                  <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Verifikator Naskah</td>
+                  <td className="p-2.5 font-medium">{naskahMeta.verifikatorDitunjuk}</td>
+                </tr>
+              )}
               {surat.fileAttachment && (
                 <tr className="divide-x divide-slate-200">
                   <td className="p-2.5 bg-slate-50 font-semibold text-slate-700">Dokumen Lampiran</td>
@@ -169,14 +224,23 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
           </div>
 
           <div className="pt-4 border-t border-slate-200 text-[10px] text-slate-400 text-center">
-            Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: {config.sheetName} · Unit 6100).
+            Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: {config.sheetName || 'Keluar26'} · Unit {config.kodeUnit || '6100'}).
           </div>
 
         </div>
 
         {/* Modal Bottom Action (Hidden on print) */}
-        <div className="no-print mt-6 flex justify-end">
+        <div className="no-print mt-6 flex items-center justify-end gap-2">
           <button
+            type="button"
+            onClick={handleDownloadPdf}
+            className="px-4 py-2.5 rounded-xl bg-[#1a7a4a] hover:bg-[#15633c] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Unduh Bukti (PDF)</span>
+          </button>
+          <button
+            type="button"
             onClick={onClose}
             className="px-5 py-2.5 rounded-xl border border-slate-200 font-semibold text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
           >

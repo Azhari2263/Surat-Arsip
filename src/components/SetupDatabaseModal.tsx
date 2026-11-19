@@ -216,7 +216,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                   <a
                     href={spreadsheetUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f4c82] hover:text-[#0b3860] hover:underline"
                   >
                     <span>Buka Spreadsheet</span>

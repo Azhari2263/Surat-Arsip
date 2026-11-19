@@ -13,6 +13,11 @@ import { tentukanVerifikator } from '../data/verifikatorData';
 
 const STORAGE_KEY_NASKAH = 'bps_kalbar_naskah_dinas_v1';
 
+function generateUniqueId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 7);
+  return `${prefix}-${Date.now()}-${rand}`;
+}
+
 export function getStoredNaskahList(): NaskahDinas[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_NASKAH);
@@ -70,7 +75,7 @@ export function addNaskahDinas(
   const waktuStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
   
   const nomorRegistrasi = generateNextNomorRegistrasi(currentList, options?.minNextNomor);
-  const id = `nd-${Date.now()}`;
+  const id = generateUniqueId('nd');
   const statusAwal: StatusNaskah = item.initialStatus || 'MENUNGGU_VERIFIKASI';
 
   const versiPertama: VersiDokumen = {
@@ -83,7 +88,7 @@ export function addNaskahDinas(
   };
 
   const initialLog: LogAktivitasNaskah = {
-    id: `act-${Date.now()}`,
+    id: generateUniqueId('act'),
     waktu: waktuStr,
     namaPengguna: item.namaKonseptor,
     rolePengguna: 'KONSEPTOR',
@@ -137,7 +142,7 @@ export function updateVerifikasiNaskah(
 
   const entryCatatan: CatatanVerifikasi = {
     ...catatanVerif,
-    id: `verif-${Date.now()}`,
+    id: generateUniqueId('verif'),
     waktu: waktuStr,
     statusKeputusan: keputusan,
     keputusan,
@@ -147,7 +152,7 @@ export function updateVerifikasiNaskah(
     if (item.id === naskahId) {
       const prevStatus = item.status;
       const logEntry: LogAktivitasNaskah = {
-        id: `act-${Date.now()}`,
+        id: generateUniqueId('act'),
         waktu: waktuStr,
         namaPengguna: catatanVerif.namaVerifikator,
         rolePengguna: catatanVerif.roleVerifikator,
@@ -200,7 +205,7 @@ export function uploadRevisiNaskah(
       };
 
       const logEntry: LogAktivitasNaskah = {
-        id: `act-${Date.now()}`,
+        id: generateUniqueId('act'),
         waktu: waktuStr,
         namaPengguna: diunggahOleh,
         rolePengguna: 'KONSEPTOR',
@@ -263,7 +268,7 @@ export function terbitkanNomorSuratNaskah(
   const waktuStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
 
   const logEntry: LogAktivitasNaskah = {
-    id: `act-${Date.now()}`,
+    id: generateUniqueId('act'),
     waktu: waktuStr,
     namaPengguna: petugasPenerbit,
     rolePengguna: rolePetugas,
@@ -307,7 +312,7 @@ export function arsipkanNaskahFinal(
   const updatedList = currentList.map((item) => {
     if (item.id === naskahId) {
       const logEntry: LogAktivitasNaskah = {
-        id: `act-${Date.now()}`,
+        id: generateUniqueId('act'),
         waktu: waktuStr,
         namaPengguna: namaPelaku,
         rolePengguna: rolePelaku,
@@ -351,7 +356,7 @@ export function bukaKembaliNaskahAdmin(
       const targetStatus: StatusNaskah = item.dokumenFinal ? 'NOMOR_DITERBITKAN' : 'MENUNGGU_VERIFIKASI';
 
       const logEntry: LogAktivitasNaskah = {
-        id: `act-${Date.now()}`,
+        id: generateUniqueId('act'),
         waktu: waktuStr,
         namaPengguna: adminNama,
         rolePengguna: 'ADMIN',

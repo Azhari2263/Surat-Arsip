@@ -264,12 +264,6 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    if (action === "getConfig") {
-      const res = getConfigData(targetSsId);
-      return ContentService.createTextOutput(JSON.stringify(res))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
     if (action === "getReferensiPedoman") {
       const res = getReferensiPedoman(targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
@@ -284,7 +278,7 @@ function doPost(e) {
 
     // 8. Penghapusan Berkas Google Drive Terintegrasi
     if (action === "deleteDriveFiles") {
-      const res = handleDeleteDriveFiles(payload.data || payload);
+      const res = handleDeleteDriveFiles(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
@@ -551,6 +545,18 @@ function hashPasswordGas_(plain, salt) {
 }
 
 /**
+ * Menetralkan potensi Spreadsheet Formula Injection pada input teks bebas
+ */
+function sanitizeSheetCell_(val) {
+  if (val === null || val === undefined) return "";
+  const str = String(val);
+  if (/^[=+@]/.test(str) || /^-[A-Za-z(]/.test(str)) {
+    return "'" + str;
+  }
+  return str;
+}
+
+/**
  * Helper Mutex / Concurrency Lock berbasis LockService.getScriptLock()
  */
 function withScriptLock_(fn) {
@@ -678,13 +684,13 @@ function submitSurat(data, customSs) {
         nomorSurat,
         data.kodeSurat || "B",
         nomorUrut,
-        kodeKlasif,
-        data.perihal || "",
-        data.tujuan || "",
+        sanitizeSheetCell_(kodeKlasif),
+        sanitizeSheetCell_(data.perihal || ""),
+        sanitizeSheetCell_(data.tujuan || ""),
         data.tanggalSurat || tglFormatted,
         data.bulan || namaBulan,
-        data.namaPegawai || "",
-        timKerja,
+        sanitizeSheetCell_(data.namaPegawai || ""),
+        sanitizeSheetCell_(timKerja),
         waktuInput,
         data.status || "LENGKAP"
       ];
@@ -739,13 +745,13 @@ function recordSuratKeluar(data, customSs) {
       data.nomorSuratLengkap || "",
       data.kodeSurat || "B",
       data.nomorUrut || "",
-      data.kodeKlasifikasi || "",
-      data.perihal || "",
-      data.tujuan || "",
+      sanitizeSheetCell_(data.kodeKlasifikasi || ""),
+      sanitizeSheetCell_(data.perihal || ""),
+      sanitizeSheetCell_(data.tujuan || ""),
       data.tanggalSurat || "",
       data.bulan || "",
-      data.namaPegawai || "",
-      data.timKerja || "",
+      sanitizeSheetCell_(data.namaPegawai || ""),
+      sanitizeSheetCell_(data.timKerja || ""),
       data.waktuInput || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "GMT+7", "dd/MM/yyyy HH:mm:ss"),
       data.status || "LENGKAP"
     ];
@@ -1172,9 +1178,45 @@ function getActivityLogs(customSs) {
 }
 
 /**
- * Penghapusan Berkas Google Drive Terintegrasi
+ * Memastikan file berada di dalam hierarki folder induk aplikasi (anti IDOR / hapus file di luar ruang aplikasi)
  */
-function handleDeleteDriveFiles(data) {
+function isFileInsideRootHierarchy_(file, rootFolderId) {
+  if (!file || !rootFolderId) return false;
+  const visited = {};
+  const queue = [];
+  try {
+    const parents = file.getParents();
+    while (parents.hasNext()) {
+      const p = parents.next();
+      const pid = p.getId();
+      if (pid === rootFolderId) return true;
+      if (!visited[pid]) {
+        visited[pid] = true;
+        queue.push({ folder: p, depth: 1 });
+      }
+    }
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current || current.depth >= 8) continue;
+      const gpIter = current.folder.getParents();
+      while (gpIter.hasNext()) {
+        const gp = gpIter.next();
+        const gpid = gp.getId();
+        if (gpid === rootFolderId) return true;
+        if (!visited[gpid]) {
+          visited[gpid] = true;
+          queue.push({ folder: gp, depth: current.depth + 1 });
+        }
+      }
+    }
+  } catch (e) {}
+  return false;
+}
+
+/**
+ * Penghapusan Berkas Google Drive Terintegrasi (Terbatas pada Hierarki Folder Aplikasi)
+ */
+function handleDeleteDriveFiles(data, customSs) {
   try {
     const fileIds = Array.isArray(data.fileIds) ? data.fileIds : (data.fileId ? [data.fileId] : []);
     const nomorRegistrasi = String(data.nomorRegistrasi || "-");
@@ -1183,6 +1225,18 @@ function handleDeleteDriveFiles(data) {
     const actor = String(data.actor || "Pengguna");
     const actorRole = String(data.actorRole || "-");
 
+    const defaultRootId = "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S";
+    let configuredRootId = String(data.rootFolderId || "").trim();
+    if (!configuredRootId) {
+      try {
+        const cfg = getConfigData(customSs);
+        if (cfg && cfg.config && cfg.config.googleDriveFolderId) {
+          configuredRootId = String(cfg.config.googleDriveFolderId).trim();
+        }
+      } catch (e) {}
+    }
+    const allowedRootId = configuredRootId || defaultRootId;
+
     const deletedIds = [];
     const failedIds = [];
 
@@ -1190,10 +1244,17 @@ function handleDeleteDriveFiles(data) {
       if (!rawId || typeof rawId !== "string") return;
       const cleanId = rawId.trim();
       // Lindungi folder induk dari penghapusan tidak sengaja
-      if (cleanId === "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S" || cleanId.length < 10) return;
+      if (cleanId === defaultRootId || cleanId === allowedRootId || cleanId.length < 10) return;
 
       try {
         const file = DriveApp.getFileById(cleanId);
+        const insideAllowed =
+          isFileInsideRootHierarchy_(file, allowedRootId) ||
+          (allowedRootId !== defaultRootId && isFileInsideRootHierarchy_(file, defaultRootId));
+        if (!insideAllowed) {
+          failedIds.push({ id: cleanId, error: "Penghapusan ditolak karena file berada di luar folder penyimpanan aplikasi." });
+          return;
+        }
         file.setTrashed(true);
         deletedIds.push(cleanId);
       } catch (err) {
@@ -1212,7 +1273,7 @@ function handleDeleteDriveFiles(data) {
       nomorSurat: nomorSurat,
       keterangan: "Penghapusan berkas terkait: " + perihal + " (Terhapus: " + deletedIds.length + ", Gagal: " + failedIds.length + ")",
       statusDrive: statusDrive
-    });
+    }, customSs);
 
     return {
       success: failedIds.length === 0,
@@ -1301,9 +1362,10 @@ function resolveVerifierRoleByUnitGas_(unitKerja, customMapping) {
 }
 
 function filterNaskahListByRequester_(list, requester, customMapping) {
-  if (!requester || !requester.role) return list;
+  if (!requester || !requester.role) return [];
   const reqRole = String(requester.role || "").trim().toUpperCase();
-  if (!reqRole || reqRole === "ADMIN" || reqRole === "ARSIPARIS" || reqRole === "VIEWER") {
+  if (!reqRole) return [];
+  if (reqRole === "ADMIN" || reqRole === "ARSIPARIS" || reqRole === "VIEWER") {
     return list;
   }
 
@@ -1554,18 +1616,20 @@ function getAllData(customSs, requester) {
   // Baca Referensi & Pedoman dari Sheet Khusus ReferensiPedoman
   const referensiData = getReferensiDataFromSheet_(ss, configRes && configRes.config);
 
+  const isAuthenticatedRequester = Boolean(requester && String(requester.role || "").trim());
+
   return {
     success: true,
-    suratList: suratList,
-    naskahList: naskahList,
-    nextNomorRegistrasi: nextNomorRegistrasi,
-    arsipList: arsipList,
-    driveFiles: driveFiles,
+    suratList: isAuthenticatedRequester ? suratList : [],
+    naskahList: isAuthenticatedRequester ? naskahList : [],
+    nextNomorRegistrasi: isAuthenticatedRequester ? nextNomorRegistrasi : "",
+    arsipList: isAuthenticatedRequester ? arsipList : [],
+    driveFiles: isAuthenticatedRequester ? driveFiles : [],
     userList: userList,
     configData: configRes.config,
     configItems: configRes.items,
     referensiData: referensiData,
-    activityLogs: logRes.logs
+    activityLogs: isAuthenticatedRequester ? logRes.logs : []
   };
 }
 
@@ -1626,15 +1690,15 @@ function recordNaskahDinas(naskah, customSs) {
     let assignedNomor = String(naskah.nomorRegistrasi || "");
     const rowData = [
       assignedNomor,
-      naskah.jenisNaskah || "",
-      naskah.perihal || "",
-      naskah.unitKerja || "",
-      naskah.namaKonseptor || "",
+      sanitizeSheetCell_(naskah.jenisNaskah || ""),
+      sanitizeSheetCell_(naskah.perihal || ""),
+      sanitizeSheetCell_(naskah.unitKerja || ""),
+      sanitizeSheetCell_(naskah.namaKonseptor || ""),
       naskah.tanggalPengajuan || "",
-      naskah.verifikatorDitunjuk || "",
+      sanitizeSheetCell_(naskah.verifikatorDitunjuk || ""),
       naskah.status || "DRAF_DIAJUKAN",
       naskah.nomorSuratDipesan || "",
-      naskah.klasifikasiArsip || "",
+      sanitizeSheetCell_(naskah.klasifikasiArsip || ""),
       naskah.waktuUpdate || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "GMT+7", "dd/MM/yyyy HH:mm:ss"),
       detailsJSON
     ];
@@ -1736,15 +1800,15 @@ function recordArsipDigital(naskah, customSs) {
   const doc = naskah.dokumenFinal;
   const row = [
     doc.nomorSuratResmi || "",
-    naskah.jenisNaskah || "",
-    naskah.perihal || "",
-    naskah.unitKerja || "",
+    sanitizeSheetCell_(naskah.jenisNaskah || ""),
+    sanitizeSheetCell_(naskah.perihal || ""),
+    sanitizeSheetCell_(naskah.unitKerja || ""),
     doc.tanggalPenetapan || "",
     doc.tipeTandaTangan || "TTE",
-    doc.pejabatPenandatangan || "",
-    doc.namaFile || "",
+    sanitizeSheetCell_(doc.pejabatPenandatangan || ""),
+    sanitizeSheetCell_(doc.namaFile || ""),
     doc.tingkatKeamanan || "Biasa",
-    doc.lokasiPenyimpanan || "",
+    sanitizeSheetCell_(doc.lokasiPenyimpanan || ""),
     doc.waktuUnggah || Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "GMT+7", "dd/MM/yyyy HH:mm:ss")
   ];
 
@@ -1768,49 +1832,55 @@ function recordArsipDigital(naskah, customSs) {
 }
 
 /**
- * Update Metadata Arsip Digital
+ * Update Metadata Arsip Digital (dengan Lock anti race condition)
  */
 function updateArsipDigital(data, customSs) {
-  const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_ARSIP);
-  if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet kosong" };
+  return withScriptLock_(function() {
+    const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_ARSIP);
+    if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet kosong" };
 
-  const targetNo = String(data.nomorSuratResmi || "");
-  const lastRow = sheet.getLastRow();
-  const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const targetNo = String(data.nomorSuratResmi || "");
+    const lastRow = sheet.getLastRow();
+    const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
 
-  for (let i = 0; i < vals.length; i++) {
-    if (String(vals[i][0]) === targetNo) {
-      const rowIdx = i + 2;
-      if (data.pejabatPenandatangan) sheet.getRange(rowIdx, 7).setValue(data.pejabatPenandatangan);
-      if (data.tingkatKeamanan) sheet.getRange(rowIdx, 9).setValue(data.tingkatKeamanan);
-      if (data.lokasiPenyimpanan) sheet.getRange(rowIdx, 10).setValue(data.lokasiPenyimpanan);
-      if (data.tanggalPenetapan) sheet.getRange(rowIdx, 5).setValue(data.tanggalPenetapan);
-      return { success: true, updated: targetNo };
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]) === targetNo) {
+        const rowIdx = i + 2;
+        if (data.pejabatPenandatangan) sheet.getRange(rowIdx, 7).setValue(sanitizeSheetCell_(data.pejabatPenandatangan));
+        if (data.tingkatKeamanan) sheet.getRange(rowIdx, 9).setValue(sanitizeSheetCell_(data.tingkatKeamanan));
+        if (data.lokasiPenyimpanan) sheet.getRange(rowIdx, 10).setValue(sanitizeSheetCell_(data.lokasiPenyimpanan));
+        if (data.tanggalPenetapan) sheet.getRange(rowIdx, 5).setValue(data.tanggalPenetapan);
+        SpreadsheetApp.flush();
+        return { success: true, updated: targetNo };
+      }
     }
-  }
-  return { success: false, error: "Arsip tidak ditemukan" };
+    return { success: false, error: "Arsip tidak ditemukan" };
+  });
 }
 
 /**
- * Hapus Arsip Digital dari Sheet ArsipDigital
+ * Hapus Arsip Digital dari Sheet ArsipDigital (dengan Lock anti race condition)
  */
 function deleteArsipDigital(data, customSs) {
-  const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_ARSIP);
-  if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet kosong" };
+  return withScriptLock_(function() {
+    const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_ARSIP);
+    if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet kosong" };
 
-  const targetNo = String(data.nomorSuratResmi || "");
-  const lastRow = sheet.getLastRow();
-  const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const targetNo = String(data.nomorSuratResmi || "");
+    const lastRow = sheet.getLastRow();
+    const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
 
-  for (let i = 0; i < vals.length; i++) {
-    if (String(vals[i][0]) === targetNo) {
-      sheet.deleteRow(i + 2);
-      return { success: true, deleted: targetNo };
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]) === targetNo) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, deleted: targetNo };
+      }
     }
-  }
-  return { success: false, error: "Arsip tidak ditemukan di spreadsheet" };
+    return { success: false, error: "Arsip tidak ditemukan di spreadsheet" };
+  });
 }
 
 /**
@@ -1836,11 +1906,11 @@ function recordUser(user, customSs) {
       String(user.username || "").trim().toLowerCase(),
       String(user.password || ""),
       safeNip,
-      String(user.nama || ""),
-      String(user.jabatan || ""),
-      String(user.unitKerja || ""),
+      sanitizeSheetCell_(user.nama || ""),
+      sanitizeSheetCell_(user.jabatan || ""),
+      sanitizeSheetCell_(user.unitKerja || ""),
       userRole,
-      String(user.lingkupVerifikasi || ""),
+      sanitizeSheetCell_(user.lingkupVerifikasi || ""),
       tabsStr,
       statusStr,
       Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "GMT+7", "dd/MM/yyyy HH:mm:ss")
@@ -1872,27 +1942,30 @@ function recordUser(user, customSs) {
 }
 
 /**
- * Hapus Pengguna dari Sheet Pengguna
+ * Hapus Pengguna dari Sheet Pengguna (dengan Lock anti race condition)
  */
 function deleteUserRecord(data, customSs) {
-  const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_USERS);
-  if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet Pengguna kosong" };
+  return withScriptLock_(function() {
+    const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_USERS);
+    if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet Pengguna kosong" };
 
-  const targetId = String(data.id || "");
-  const targetUsername = String(data.username || "").toLowerCase();
-  const lastRow = sheet.getLastRow();
-  const vals = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    const targetId = String(data.id || "");
+    const targetUsername = String(data.username || "").toLowerCase();
+    const lastRow = sheet.getLastRow();
+    const vals = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
 
-  for (let i = 0; i < vals.length; i++) {
-    const rowId = String(vals[i][0]);
-    const rowUsername = String(vals[i][1]).toLowerCase();
-    if ((targetId && rowId === targetId) || (targetUsername && rowUsername === targetUsername)) {
-      sheet.deleteRow(i + 2);
-      return { success: true, deleted: targetUsername || targetId };
+    for (let i = 0; i < vals.length; i++) {
+      const rowId = String(vals[i][0]);
+      const rowUsername = String(vals[i][1]).toLowerCase();
+      if ((targetId && rowId === targetId) || (targetUsername && rowUsername === targetUsername)) {
+        sheet.deleteRow(i + 2);
+        SpreadsheetApp.flush();
+        return { success: true, deleted: targetUsername || targetId };
+      }
     }
-  }
-  return { success: false, error: "Pengguna tidak ditemukan di sheet Pengguna" };
+    return { success: false, error: "Pengguna tidak ditemukan di sheet Pengguna" };
+  });
 }
 
 /**
@@ -3532,6 +3605,7 @@ export async function syncDeleteDriveFiles(
 
   const payload = {
     fileIds,
+    rootFolderId: config.googleDriveFolderId || '',
     nomorRegistrasi: context.nomorRegistrasi || '-',
     nomorSurat: context.nomorSurat || '-',
     perihal: context.perihal || '-',

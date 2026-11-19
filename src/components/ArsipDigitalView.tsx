@@ -39,6 +39,7 @@ import {
 import { FilePreviewModal } from './FilePreviewModal';
 import { PaginationControls, paginateItems } from './PaginationControls';
 import { isNaskahOwnedByKonseptor } from '../utils/naskahStorage';
+import { escapeCsvCell } from '../utils/securityHelpers';
 
 interface ArsipDigitalViewProps {
   naskahList: NaskahDinas[];
@@ -317,15 +318,15 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     ];
 
     const rows = arsipList.map((item) => [
-      `"${item.dokumenFinal?.nomorSuratResmi || ''}"`,
-      `"${item.jenisNaskah}"`,
-      `"${item.perihal.replace(/"/g, '""')}"`,
-      `"${item.unitKerja}"`,
-      `"${item.dokumenFinal?.tanggalPenetapan || ''}"`,
-      `"${item.dokumenFinal?.tipeTandaTangan || ''}"`,
-      `"${item.dokumenFinal?.pejabatPenandatangan || ''}"`,
-      `"${item.klasifikasiArsip}"`,
-      `"${item.dokumenFinal?.namaFile || ''}"`,
+      escapeCsvCell(item.dokumenFinal?.nomorSuratResmi || ''),
+      escapeCsvCell(item.jenisNaskah),
+      escapeCsvCell(item.perihal),
+      escapeCsvCell(item.unitKerja),
+      escapeCsvCell(item.dokumenFinal?.tanggalPenetapan || ''),
+      escapeCsvCell(item.dokumenFinal?.tipeTandaTangan || ''),
+      escapeCsvCell(item.dokumenFinal?.pejabatPenandatangan || ''),
+      escapeCsvCell(item.klasifikasiArsip),
+      escapeCsvCell(item.dokumenFinal?.namaFile || ''),
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
@@ -382,7 +383,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
           <a
             href={getDriveFolderUrl(config?.googleDriveFolderId)}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0f4c82] border border-blue-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
             title="Buka Folder Induk Google Drive"
           >

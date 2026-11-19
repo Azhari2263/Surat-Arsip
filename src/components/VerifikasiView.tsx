@@ -29,6 +29,7 @@ import {
   Save,
   Copy,
   Check,
+  Printer,
 } from 'lucide-react';
 import {
   AppConfig,
@@ -67,6 +68,7 @@ interface VerifikasiViewProps {
     checklist: ChecklistVerifikasi
   ) => void;
   onTerbitkanNomorSurat?: (naskah: NaskahDinas) => void;
+  onOpenPrintReceipt?: (naskah: NaskahDinas) => void;
   onBukaKembaliNaskah?: (naskahId: string, alasan: string) => void;
   onOpenRevisiModal?: (naskah: NaskahDinas) => void;
   onOpenUnggahFinalModal?: (naskah: NaskahDinas) => void;
@@ -96,6 +98,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
   config,
   onVerifikasiKeputusan,
   onTerbitkanNomorSurat,
+  onOpenPrintReceipt,
   onBukaKembaliNaskah,
   onOpenRevisiModal,
   onOpenUnggahFinalModal,
@@ -641,6 +644,20 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                       </button>
                     )}
 
+                  {/* If number issued -> Cetak/Unduh Bukti Penerbitan Nomor Surat */}
+                  {(item.nomorSuratDipesan || item.dokumenFinal?.nomorSuratResmi) &&
+                    onOpenPrintReceipt && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPrintReceipt(item)}
+                        className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                        title="Cetak atau Unduh Bukti Penerbitan Nomor Surat"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Cetak / Unduh Bukti</span>
+                      </button>
+                    )}
+
                   {/* If number issued & user can upload final document */}
                   {isNumberIssued &&
                     onOpenUnggahFinalModal &&
@@ -725,6 +742,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
             setSelectedNaskah(null);
           }}
           onTerbitkanNomorSurat={onTerbitkanNomorSurat}
+          onOpenPrintReceipt={onOpenPrintReceipt}
           onOpenRevisiModal={onOpenRevisiModal}
           onOpenUnggahFinalModal={onOpenUnggahFinalModal}
           onBukaKembaliNaskah={onBukaKembaliNaskah}

@@ -7,7 +7,8 @@ interface HelpFloatingButtonProps {
 
 export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsappPhone }) => {
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
-  const phone = whatsappPhone || '6281253817688';
+  const cleanPhone = String(whatsappPhone || '').replace(/\D/g, '');
+  const phone = cleanPhone || '6281253817688';
   const message = encodeURIComponent(
     'Halo Admin Tata Usaha, saya memerlukan bantuan/informasi terkait Sistem Tata Kelola Naskah Dinas & Penomoran Surat Keluar BPS Provinsi Kalimantan Barat.'
   );

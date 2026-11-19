@@ -183,7 +183,8 @@ export function isDuplicate(nomorUrut: number, list: SuratKeluar[]): boolean {
 }
 
 export function getNextNomorBaru(list: SuratKeluar[], config: AppConfig): number {
-  const startFrom = config.nomorBaruMulaiDari;
+  const parsedStart = Number(config?.nomorBaruMulaiDari);
+  const startFrom = Number.isFinite(parsedStart) && parsedStart > 0 ? Math.floor(parsedStart) : 367;
   const numbers = list
     .map(item => Number(item.nomorUrut))
     .filter(n => !isNaN(n) && n >= startFrom);
@@ -268,7 +269,8 @@ export function processSubmitSurat(
       if (config.enableMondayRule && isMonday && isFirstToday) {
         // Buat Placeholder Nomor Kosong (menggunakan nomorUrut saat ini)
         if (!isDuplicate(nomorUrutFinal, listCopy)) {
-          const nomorSuratKosong = `-${nomorUrutFinal}/${config.kodeUnit}//${tahun}`;
+          const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+          const nomorSuratKosong = `-${nomorUrutFinal}/${safeKodeUnit}//${tahun}`;
           const emptyPlaceholder: SuratKeluar = {
             id: `surat-${nomorUrutFinal}-kosong-${Date.now()}`,
             nomorSuratLengkap: nomorSuratKosong,
@@ -355,7 +357,8 @@ export function processSubmitSurat(
       bulanFinal = namaBulanSekarang;
     }
 
-    const nomorSuratLengkap = `${payload.kodeSurat}-${nomorUrutFinal}/${config.kodeUnit}/${payload.kodeKlasifikasi}/${tahun}`;
+    const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+    const nomorSuratLengkap = `${payload.kodeSurat}-${nomorUrutFinal}/${safeKodeUnit}/${payload.kodeKlasifikasi}/${tahun}`;
 
     const newSurat: SuratKeluar = {
       id: targetIndex !== -1 ? listCopy[targetIndex].id : `surat-${nomorUrutFinal}-${Date.now()}`,

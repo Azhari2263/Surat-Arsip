@@ -1,11 +1,13 @@
 import { TemplateNaskah } from '../types';
+import { escapeHtml } from './securityHelpers';
 
 export function generateWordTemplateHtml(template: TemplateNaskah): string {
+  const safeTitle = escapeHtml(template.judul || 'Template Naskah Dinas');
   return `
 <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
 <meta charset="utf-8">
-<title>${template.judul}</title>
+<title>${safeTitle}</title>
 <style>
   body {
     font-family: Arial, sans-serif;

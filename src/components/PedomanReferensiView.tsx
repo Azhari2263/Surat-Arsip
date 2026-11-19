@@ -48,6 +48,7 @@ import {
   formatReadableFileSize,
 } from '../utils/referensiStorage';
 import { FilePreviewModal } from './FilePreviewModal';
+import { isSafeHttpUrl, sanitizeExternalUrl } from '../utils/securityHelpers';
 
 interface PedomanReferensiViewProps {
   currentUser?: UserProfile | null;
@@ -581,6 +582,11 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
     );
     if (duplicate) {
       setHukumError('Dokumen peraturan dengan judul yang sama sudah ada.');
+      return;
+    }
+
+    if (hukumLink.trim() && !isSafeHttpUrl(hukumLink.trim())) {
+      setHukumError('Tautan eksternal harus diawali dengan https:// atau http:// yang valid.');
       return;
     }
 
@@ -1495,11 +1501,11 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
                       </>
                     )}
 
-                    {(!hasUploadedFile || hukum.linkDownload) && (
+                    {(!hasUploadedFile || sanitizeExternalUrl(hukum.linkDownload)) && (
                       <a
-                        href={hukum.linkDownload || 'https://kalbar.bps.go.id'}
+                        href={sanitizeExternalUrl(hukum.linkDownload, 'https://kalbar.bps.go.id')}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-xs"
                       >
                         <span>Portal JDIH</span>

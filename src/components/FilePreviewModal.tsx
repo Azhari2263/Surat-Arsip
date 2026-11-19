@@ -148,10 +148,15 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
 
   if (!file) return null;
 
-  // Tautan langsung untuk tombol "Buka di Tab Baru" (SELALU ke file langsung atau blob URL, TIDAK PERNAH ke folder)
+  const isSvgFile =
+    (file.type || '').toLowerCase().includes('svg') ||
+    (file.name || '').toLowerCase().endsWith('.svg') ||
+    (file.dataUrl || '').slice(0, 60).toLowerCase().includes('image/svg');
+
+  // Tautan langsung untuk tombol "Buka di Tab Baru" (SELALU ke file langsung atau blob URL aman, TIDAK PERNAH HTML/SVG same-origin atau folder)
   const newTabUrl =
     access.viewUrl ||
-    (fileCategory === 'pdf' || fileCategory === 'image' || fileCategory === 'html' ? blobUrl : null);
+    (fileCategory === 'pdf' || (fileCategory === 'image' && !isSvgFile) ? blobUrl : null);
 
   const handleDownload = () => {
     const res = triggerDirectDownload(file, rootFolderId);
@@ -195,7 +200,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               <a
                 href={newTabUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="px-3 py-1.5 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#0f4c82] font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
                 title="Buka berkas langsung di tab browser baru"
               >
@@ -268,6 +273,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               <iframe
                 srcDoc={file.htmlContent || docPreview?.html}
                 title={file.name}
+                sandbox=""
                 className="w-full max-w-4xl h-full min-h-[500px] bg-white rounded-xl border border-slate-200 shadow-sm"
               />
             </div>
@@ -336,6 +342,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               <iframe
                 srcDoc={docPreview.html}
                 title={file.name}
+                sandbox=""
                 className="w-full max-w-4xl h-full min-h-[500px] bg-white rounded-xl border border-slate-200 shadow-sm"
               />
             </div>

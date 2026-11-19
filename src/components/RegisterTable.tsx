@@ -26,6 +26,7 @@ import {
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
 import { PaginationControls, paginateItems } from './PaginationControls';
+import { escapeCsvCell } from '../utils/securityHelpers';
 
 interface RegisterTableProps {
   suratList: SuratKeluar[];
@@ -136,18 +137,18 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
     ];
 
     const rows = filteredData.map((item) => [
-      `"${item.nomorSuratLengkap.replace(/"/g, '""')}"`,
-      `"${item.kodeSurat}"`,
-      item.nomorUrut,
-      `"${item.kodeKlasifikasi}"`,
-      `"${item.perihal.replace(/"/g, '""')}"`,
-      `"${item.tujuan.replace(/"/g, '""')}"`,
-      `"${item.tanggalSurat}"`,
-      `"${item.bulan}"`,
-      `"${item.namaPegawai.replace(/"/g, '""')}"`,
-      `"${item.timKerja.replace(/"/g, '""')}"`,
-      `"${item.waktuInput}"`,
-      `"${item.status}"`,
+      escapeCsvCell(item.nomorSuratLengkap),
+      escapeCsvCell(item.kodeSurat),
+      Number.isFinite(Number(item.nomorUrut)) ? item.nomorUrut : escapeCsvCell(item.nomorUrut),
+      escapeCsvCell(item.kodeKlasifikasi),
+      escapeCsvCell(item.perihal),
+      escapeCsvCell(item.tujuan),
+      escapeCsvCell(item.tanggalSurat),
+      escapeCsvCell(item.bulan),
+      escapeCsvCell(item.namaPegawai),
+      escapeCsvCell(item.timKerja),
+      escapeCsvCell(item.waktuInput),
+      escapeCsvCell(item.status),
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
