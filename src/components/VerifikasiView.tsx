@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileCheck2,
   Clock,
@@ -31,6 +31,7 @@ import {
   Check,
 } from 'lucide-react';
 import {
+  AppConfig,
   CatatanVerifikasi,
   ChecklistVerifikasi,
   JenisNaskahDinas,
@@ -40,7 +41,7 @@ import {
 } from '../types';
 import { TIM_KERJA_OPTIONS, DAFTAR_KLASIFIKASI_BPS } from '../data/bpsClassifications';
 import { tentukanVerifikator } from '../data/verifikatorData';
-import { formatTanggalIndo } from '../utils/storage';
+import { formatTanggalIndo, formatWaktuFull } from '../utils/storage';
 import { NaskahTimelineModal } from './NaskahTimelineModal';
 import {
   DirectFileInput,
@@ -48,10 +49,17 @@ import {
   triggerDirectDownload,
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import { PaginationControls, paginateItems } from './PaginationControls';
+import {
+  canUserViewNaskah,
+  isNaskahAssignedToVerifikator,
+  isNaskahOwnedByKonseptor,
+} from '../utils/naskahStorage';
 
 interface VerifikasiViewProps {
   naskahList: NaskahDinas[];
   currentUser: UserProfile;
+  config?: AppConfig;
   onVerifikasiKeputusan: (
     naskahId: string,
     keputusan: 'DISETUJUI' | 'PERLU_PERBAIKAN' | 'DITOLAK',
@@ -85,6 +93,7 @@ const DAFTAR_JENIS_NASKAH: JenisNaskahDinas[] = [
 export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
   naskahList,
   currentUser,
+  config,
   onVerifikasiKeputusan,
   onTerbitkanNomorSurat,
   onBukaKembaliNaskah,
@@ -99,6 +108,8 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterUnit, setFilterUnit] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   
   // Selected naskah for viewing timeline
   const [selectedNaskah, setSelectedNaskah] = useState<NaskahDinas | null>(null);
@@ -116,36 +127,42 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
   const [editNomorDipesan, setEditNomorDipesan] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleCopyNomorSurat = (nomorSurat: string, itemId: string) => {
+  const handleCopyNomorSurat = async (nomorSurat: string, itemId: string) => {
     if (!nomorSurat) return;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(nomorSurat);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(nomorSurat);
+        setCopiedId(itemId);
+        setTimeout(() => setCopiedId(null), 2500);
+        onToast('Nomor surat berhasil disalin');
+      } else {
+        onToast('⚠ Clipboard tidak tersedia di browser ini.');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin nomor surat ke clipboard.');
     }
-    setCopiedId(itemId);
-    setTimeout(() => setCopiedId(null), 2500);
-    onToast('Nomor surat berhasil disalin');
   };
 
-  const unitFilterOptions = useMemo(() => {
-    const set = new Set<string>(TIM_KERJA_OPTIONS);
+  const unitOptions = useMemo(() => {
+    const base =
+      config?.daftarTimKerja && config.daftarTimKerja.length > 0
+        ? config.daftarTimKerja
+        : TIM_KERJA_OPTIONS;
+    const set = new Set<string>(base);
     naskahList.forEach((n) => {
       if (n.unitKerja && n.unitKerja.trim()) set.add(n.unitKerja.trim());
     });
     return Array.from(set);
-  }, [naskahList]);
+  }, [config?.daftarTimKerja, naskahList]);
+
+  const unitFilterOptions = unitOptions;
 
   // Filtered List
   const filteredList = useMemo(() => {
     return naskahList.filter((item) => {
-      // Role scope (Verifiers only see their assigned drafts, Arsiparis/Admin see all)
-      if (
-        currentUser.role !== 'ADMIN' &&
-        currentUser.role !== 'ARSIPARIS' &&
-        currentUser.role !== 'KONSEPTOR'
-      ) {
-        if (item.roleVerifikatorDitunjuk !== currentUser.role) {
-          return false;
-        }
+      // Role scope: Konseptor hanya melihat miliknya, Verifikator hanya penugasannya, Admin/Arsiparis melihat semua
+      if (!canUserViewNaskah(item, currentUser, config?.pemetaanVerifikator)) {
+        return false;
       }
 
       if (filterStatus !== 'all') {
@@ -190,7 +207,16 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
 
       return true;
     });
-  }, [naskahList, currentUser, filterStatus, filterUnit, searchQuery]);
+  }, [naskahList, currentUser, config?.pemetaanVerifikator, filterStatus, filterUnit, searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterStatus, filterUnit, searchQuery, pageSize]);
+
+  const { pagedItems: paginatedNaskah, safePage } = useMemo(
+    () => paginateItems(filteredList, currentPage, pageSize),
+    [filteredList, currentPage, pageSize]
+  );
 
   const handleOpenTimeline = (item: NaskahDinas) => {
     setSelectedNaskah(item);
@@ -209,7 +235,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
     e.preventDefault();
     if (!editingNaskah || !onUpdateNaskah) return;
 
-    const newVerif = tentukanVerifikator(editUnit);
+    const newVerif = tentukanVerifikator(editUnit, config?.pemetaanVerifikator);
 
     const updated: NaskahDinas = {
       ...editingNaskah,
@@ -220,7 +246,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
       nomorSuratDipesan: editNomorDipesan.trim(),
       verifikatorDitunjuk: newVerif.nama,
       roleVerifikatorDitunjuk: newVerif.role,
-      waktuUpdate: new Date().toLocaleString('id-ID'),
+      waktuUpdate: formatWaktuFull(new Date()),
     };
 
     onUpdateNaskah(updated);
@@ -228,7 +254,6 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
     if (selectedNaskah && selectedNaskah.id === updated.id) {
       setSelectedNaskah(updated);
     }
-    onToast(`✔ Metadata draf ${updated.nomorRegistrasi} berhasil diperbarui di database!`);
   };
 
   const handleConfirmDelete = () => {
@@ -317,12 +342,19 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
 
   const isEligibleToVerify = (item: NaskahDinas) => {
     if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') return true;
-    return item.roleVerifikatorDitunjuk === currentUser.role;
+    if (currentUser.role.startsWith('VERIFIKATOR_')) {
+      return isNaskahAssignedToVerifikator(item, currentUser, config?.pemetaanVerifikator);
+    }
+    return false;
   };
 
   const canEditOrDelete = (item: NaskahDinas) => {
     if (currentUser.role === 'ADMIN') return true;
-    return currentUser.nama === item.namaKonseptor;
+    if (currentUser.role === 'VIEWER') return false;
+    return (
+      isNaskahOwnedByKonseptor(item, currentUser) &&
+      ['DRAFT', 'DRAF_DIAJUKAN', 'MENUNGGU_VERIFIKASI', 'PERLU_PERBAIKAN'].includes(item.status)
+    );
   };
 
   return (
@@ -455,8 +487,9 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           </div>
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3.5">
-          {filteredList.map((item) => {
+          {paginatedNaskah.map((item) => {
             const hasManagePerm = canEditOrDelete(item);
             const isWaitingNumber =
               item.status === 'MENUNGGU_PENOMORAN' ||
@@ -544,7 +577,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                       driveFileId: item.driveDraftFileId,
                       driveUrl: item.driveDraftUrl,
                     };
-                    const access = resolveDirectFileAccess(draftInput);
+                    const access = resolveDirectFileAccess(draftInput, config?.googleDriveFolderId);
                     if (!access.hasAnyAccess) return null;
                     return (
                       <div className="flex items-center gap-1.5">
@@ -560,7 +593,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const res = triggerDirectDownload(draftInput);
+                            const res = triggerDirectDownload(draftInput, config?.googleDriveFolderId);
                             if (res.ok) onToast(`✔ Mengunduh ${draftInput.name}`);
                             else onToast(`⚠ ${res.reason || 'Berkas belum tersedia.'}`);
                           }}
@@ -574,22 +607,29 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                     );
                   })()}
 
-                  {/* If needs revision & user is konseptor/admin */}
-                  {item.status === 'PERLU_PERBAIKAN' && onOpenRevisiModal && (
-                    <button
-                      onClick={() => onOpenRevisiModal(item)}
-                      className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      <span>Unggah Revisi</span>
-                    </button>
-                  )}
+                  {/* If needs revision & user is owner konseptor/admin */}
+                  {item.status === 'PERLU_PERBAIKAN' &&
+                    onOpenRevisiModal &&
+                    (currentUser.role === 'ADMIN' ||
+                      isNaskahOwnedByKonseptor(item, currentUser)) && (
+                      <button
+                        onClick={() => onOpenRevisiModal(item)}
+                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Unggah Revisi</span>
+                      </button>
+                    )}
 
                   {/* If waiting for number & user is Admin OR assigned verifier */}
                   {isWaitingNumber &&
                     (currentUser.role === 'ADMIN' ||
-                      currentUser.role === item.roleVerifikatorDitunjuk ||
-                      currentUser.nama.toLowerCase() === item.verifikatorDitunjuk.toLowerCase()) &&
+                      (currentUser.role.startsWith('VERIFIKATOR_') &&
+                        isNaskahAssignedToVerifikator(
+                          item,
+                          currentUser,
+                          config?.pemetaanVerifikator
+                        ))) &&
                     onTerbitkanNomorSurat && (
                       <button
                         onClick={() => onTerbitkanNomorSurat(item)}
@@ -602,16 +642,20 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                     )}
 
                   {/* If number issued & user can upload final document */}
-                  {isNumberIssued && onOpenUnggahFinalModal && (
-                    <button
-                      onClick={() => onOpenUnggahFinalModal(item)}
-                      className="px-3 py-1.5 bg-[#0f4c82] hover:bg-[#0a335a] text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
-                      title="Unggah berkas final bertanda tangan"
-                    >
-                      <Archive className="w-3.5 h-3.5" />
-                      <span>Unggah Final Sah</span>
-                    </button>
-                  )}
+                  {isNumberIssued &&
+                    onOpenUnggahFinalModal &&
+                    (currentUser.role === 'ADMIN' ||
+                      currentUser.role === 'ARSIPARIS' ||
+                      isNaskahOwnedByKonseptor(item, currentUser)) && (
+                      <button
+                        onClick={() => onOpenUnggahFinalModal(item)}
+                        className="px-3 py-1.5 bg-[#0f4c82] hover:bg-[#0a335a] text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                        title="Unggah berkas final bertanda tangan"
+                      >
+                        <Archive className="w-3.5 h-3.5" />
+                        <span>Unggah Final Sah</span>
+                      </button>
+                    )}
 
                   {/* Edit Metadata Button */}
                   {hasManagePerm && onUpdateNaskah && (
@@ -625,15 +669,18 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                   )}
 
                   {/* Delete Draft Button */}
-                  {hasManagePerm && onDeleteNaskah && item.status !== 'FINAL_DIARSIPKAN' && (
-                    <button
-                      onClick={() => setDeletingNaskah(item)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200 text-xs transition-colors cursor-pointer"
-                      title="Hapus draf naskah ini"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  {hasManagePerm &&
+                    onDeleteNaskah &&
+                    item.status !== 'FINAL_DIARSIPKAN' &&
+                    item.status !== 'SELESAI_ARSIP' && (
+                      <button
+                        onClick={() => setDeletingNaskah(item)}
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200 text-xs transition-colors cursor-pointer"
+                        title="Hapus draf naskah ini"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
 
                   {/* View Sequential Timeline Modal */}
                   <button
@@ -650,6 +697,17 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
             );
           })}
         </div>
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <PaginationControls
+            totalItems={filteredList.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="naskah dinas"
+          />
+        </div>
+        </div>
       )}
 
       {/* ══════════════════════════════════════════════════════════════════ */}
@@ -659,6 +717,8 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
         <NaskahTimelineModal
           naskah={naskahList.find((n) => n.id === selectedNaskah.id) || selectedNaskah}
           currentUser={currentUser}
+          rootFolderId={config?.googleDriveFolderId}
+          pemetaanVerifikator={config?.pemetaanVerifikator}
           onClose={() => setSelectedNaskah(null)}
           onVerifikasiKeputusan={(naskahId, keputusan, catatan, checklist) => {
             onVerifikasiKeputusan(naskahId, keputusan, catatan, checklist);
@@ -726,7 +786,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                     onChange={(e) => setEditUnit(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:border-[#0f4c82] bg-white outline-none"
                   >
-                    {TIM_KERJA_OPTIONS.map((tim) => (
+                    {unitOptions.map((tim) => (
                       <option key={tim} value={tim}>
                         {tim}
                       </option>
@@ -827,6 +887,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
 
       <FilePreviewModal
         file={previewFile}
+        rootFolderId={config?.googleDriveFolderId}
         onClose={() => setPreviewFile(null)}
         onToast={onToast}
       />

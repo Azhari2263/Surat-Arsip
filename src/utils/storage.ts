@@ -247,6 +247,16 @@ export function processSubmitSurat(
           },
         };
       }
+
+      if (listCopy[targetIndex].status !== 'KOSONG') {
+        return {
+          updatedList: currentList,
+          result: {
+            success: false,
+            error: `Nomor urut ${nomorUrutFinal} sudah terisi (${listCopy[targetIndex].status}) dan tidak dapat diklaim ulang.`,
+          },
+        };
+      }
     } else {
       // 2. MODE BARU (Pengajuan Normal / Senin Berkah)
       nomorUrutFinal = getNextNomorBaru(listCopy, config);
@@ -296,6 +306,50 @@ export function processSubmitSurat(
     if (payload.isKosongMode && targetIndex !== -1 && listCopy[targetIndex].tanggalSurat) {
       tanggalSuratFinal = listCopy[targetIndex].tanggalSurat;
       bulanFinal = listCopy[targetIndex].bulan || namaBulanSekarang;
+    } else if (payload.tanggalSurat && payload.tanggalSurat.trim()) {
+      const rawTgl = payload.tanggalSurat.trim();
+      let parsedDay: number | null = null;
+      let parsedMonth: number | null = null;
+      let parsedYear: number | null = null;
+
+      const ymd = rawTgl.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      const dmy = rawTgl.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (ymd) {
+        parsedYear = parseInt(ymd[1], 10);
+        parsedMonth = parseInt(ymd[2], 10);
+        parsedDay = parseInt(ymd[3], 10);
+      } else if (dmy) {
+        parsedDay = parseInt(dmy[1], 10);
+        parsedMonth = parseInt(dmy[2], 10);
+        parsedYear = parseInt(dmy[3], 10);
+      }
+
+      if (parsedYear && parsedMonth && parsedDay) {
+        const probe = new Date(parsedYear, parsedMonth - 1, parsedDay);
+        if (
+          probe.getFullYear() !== parsedYear ||
+          probe.getMonth() !== parsedMonth - 1 ||
+          probe.getDate() !== parsedDay
+        ) {
+          return {
+            updatedList: currentList,
+            result: {
+              success: false,
+              error: `Tanggal surat tidak valid (${rawTgl}).`,
+            },
+          };
+        }
+        tanggalSuratFinal = formatTanggalDMY(probe);
+        bulanFinal = getNamaBulan(probe);
+      } else {
+        return {
+          updatedList: currentList,
+          result: {
+            success: false,
+            error: `Format tanggal surat tidak dikenali (${rawTgl}).`,
+          },
+        };
+      }
     } else {
       tanggalSuratFinal = tglFormattedHariIni;
       bulanFinal = namaBulanSekarang;

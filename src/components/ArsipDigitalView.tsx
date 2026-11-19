@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Archive,
   Search,
@@ -37,6 +37,8 @@ import {
   triggerDirectDownload,
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import { PaginationControls, paginateItems } from './PaginationControls';
+import { isNaskahOwnedByKonseptor } from '../utils/naskahStorage';
 
 interface ArsipDigitalViewProps {
   naskahList: NaskahDinas[];
@@ -67,6 +69,8 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterUnit, setFilterUnit] = useState('all');
   const [filterTipeTtd, setFilterTipeTtd] = useState('all');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   const [selectedDoc, setSelectedDoc] = useState<NaskahDinas | null>(null);
   const [previewFile, setPreviewFile] = useState<DirectFileInput | null>(null);
   const [showSelectNaskahModal, setShowSelectNaskahModal] = useState(false);
@@ -83,14 +87,20 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
   const [editLokasi, setEditLokasi] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleCopyNomorSurat = (nomorSurat: string, id: string) => {
+  const handleCopyNomorSurat = async (nomorSurat: string, id: string) => {
     if (!nomorSurat) return;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(nomorSurat);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(nomorSurat);
+        setCopiedId(id);
+        setTimeout(() => setCopiedId(null), 2500);
+        onToast('Nomor surat berhasil disalin');
+      } else {
+        onToast('⚠ Clipboard tidak tersedia di browser ini.');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin nomor surat ke clipboard.');
     }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2500);
-    onToast('Nomor surat berhasil disalin');
   };
 
   // Submissions ready for final archive upload
@@ -103,9 +113,9 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
       if (!isIssued) return false;
       if (currentUser?.role === 'ADMIN' || currentUser?.role === 'ARSIPARIS') return true;
       if (currentUser?.role === 'KONSEPTOR') {
-        return n.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase();
+        return isNaskahOwnedByKonseptor(n, currentUser);
       }
-      return true;
+      return false;
     });
   }, [naskahList, currentUser]);
 
@@ -187,6 +197,15 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     });
   }, [allArchivedItems, filterUnit, filterTipeTtd, searchQuery]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterUnit, filterTipeTtd, searchQuery, pageSize]);
+
+  const { pagedItems: paginatedArsip, safePage } = useMemo(
+    () => paginateItems(arsipList, currentPage, pageSize),
+    [arsipList, currentPage, pageSize]
+  );
+
   const countTTE = arsipList.filter((a) => a.dokumenFinal?.tipeTandaTangan === 'TTE').length;
   const countManual = arsipList.filter((a) => a.dokumenFinal?.tipeTandaTangan === 'KONVENSIONAL').length;
 
@@ -228,7 +247,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') return true;
     // Role Konseptor can manage and upload their own submissions
     if (currentUser.role === 'KONSEPTOR') {
-      return currentUser.nama.toLowerCase() === item.namaKonseptor.toLowerCase();
+      return isNaskahOwnedByKonseptor(item, currentUser);
     }
     return false;
   };
@@ -315,7 +334,10 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     const link = document.createElement('a');
     link.href = url;
     link.download = `Daftar_Arsip_Digital_BPS_Kalbar_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
     onToast('✔ Daftar arsip digital berhasil diekspor ke CSV!');
   };
 
@@ -458,8 +480,9 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
           </p>
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {arsipList.map((item) => {
+          {paginatedArsip.map((item) => {
             const doc = item.dokumenFinal!;
             const isTte = doc.tipeTandaTangan === 'TTE';
             const userCanManage = canManage(item);
@@ -610,6 +633,17 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
               </div>
             );
           })}
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <PaginationControls
+            totalItems={arsipList.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="arsip digital"
+          />
+        </div>
         </div>
       )}
 

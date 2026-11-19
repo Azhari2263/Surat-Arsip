@@ -50,6 +50,8 @@ import {
   triggerDirectDownload,
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import { PaginationControls, paginateItems } from './PaginationControls';
+import { filterNaskahForUser, isNaskahOwnedByKonseptor } from '../utils/naskahStorage';
 
 interface PengajuanDrafViewProps {
   currentUser: UserProfile;
@@ -128,6 +130,10 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
     return `${yyyy}-${mm}-${dd}`;
   });
   const [namaKonseptor, setNamaKonseptor] = useState(currentUser.nama);
+
+  useEffect(() => {
+    setNamaKonseptor(currentUser.nama);
+  }, [currentUser.id, currentUser.nama]);
   const [klasifikasiArsip, setKlasifikasiArsip] = useState('VS.100');
   const [ringkasanIsi, setRingkasanIsi] = useState('');
 
@@ -191,17 +197,13 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   const [timelineSearch, setTimelineSearch] = useState('');
   const [timelineStatusFilter, setTimelineStatusFilter] = useState<string>('all');
   const [selectedTimelineNaskah, setSelectedTimelineNaskah] = useState<NaskahDinas | null>(null);
+  const [timelinePage, setTimelinePage] = useState<number>(1);
+  const [timelinePageSize, setTimelinePageSize] = useState<number>(20);
 
-  // Konseptor submissions: filter by user or show all if Admin
+  // Submissions visible for the logged-in user (Konseptor only sees own account submissions; Admin/Arsiparis see all)
   const mySubmissions = useMemo(() => {
-    return naskahList.filter((item) => {
-      if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') return true;
-      return (
-        item.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase() ||
-        item.unitKerja.toLowerCase() === currentUser.unitKerja.toLowerCase()
-      );
-    });
-  }, [naskahList, currentUser]);
+    return filterNaskahForUser(naskahList, currentUser, config?.pemetaanVerifikator);
+  }, [naskahList, currentUser, config?.pemetaanVerifikator]);
 
   const filteredMySubmissions = useMemo(() => {
     return mySubmissions.filter((item) => {
@@ -244,6 +246,15 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
       return true;
     });
   }, [mySubmissions, timelineStatusFilter, timelineSearch]);
+
+  useEffect(() => {
+    setTimelinePage(1);
+  }, [timelineStatusFilter, timelineSearch, timelinePageSize]);
+
+  const { pagedItems: paginatedMySubmissions, safePage: safeTimelinePage } = useMemo(
+    () => paginateItems(filteredMySubmissions, timelinePage, timelinePageSize),
+    [filteredMySubmissions, timelinePage, timelinePageSize]
+  );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -324,6 +335,8 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
       tujuan: tujuan.trim(),
       unitKerja, // Read-only dari akun login
       namaKonseptor: namaKonseptor.trim(),
+      konseptorId: currentUser.id,
+      konseptorUsername: currentUser.username,
       tanggalPengajuan: tglPengajuan,
       tanggalSurat: tglSuratFormatted,
       verifikatorDitunjuk: verifikatorInfo.nama,
@@ -349,15 +362,23 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   };
 
   // Fungsi Salin Nomor Surat ke Clipboard
-  const handleCopyNomorSurat = (nomorSurat: string, itemId: string) => {
+  const handleCopyNomorSurat = async (nomorSurat: string, itemId: string) => {
     if (!nomorSurat) return;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(nomorSurat);
-    }
-    setCopiedId(itemId);
-    setTimeout(() => setCopiedId(null), 2500);
-    if (onToast) {
-      onToast('Nomor surat berhasil disalin');
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(nomorSurat);
+        setCopiedId(itemId);
+        setTimeout(() => setCopiedId(null), 2500);
+        if (onToast) {
+          onToast('Nomor surat berhasil disalin');
+        }
+      } else if (onToast) {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      if (onToast) {
+        onToast('⚠ Gagal menyalin nomor surat ke clipboard');
+      }
     }
   };
 
@@ -553,7 +574,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredMySubmissions.map((item) => {
+              {paginatedMySubmissions.map((item) => {
                 const stepIndex = getProgressStepIndex(item.status);
                 const isNeedRevision = item.status === 'PERLU_PERBAIKAN';
                 const isRejected = item.status === 'DITOLAK';
@@ -810,7 +831,8 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                           </p>
                         </div>
 
-                        {onOpenRevisiModal && (
+                        {onOpenRevisiModal &&
+                          (currentUser.role === 'ADMIN' || isNaskahOwnedByKonseptor(item, currentUser)) && (
                           <button
                             onClick={() => onOpenRevisiModal(item)}
                             className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-xs shrink-0 flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -874,7 +896,10 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                           </p>
                         </div>
 
-                        {onOpenUnggahFinalModal && (
+                        {onOpenUnggahFinalModal &&
+                          (currentUser.role === 'ADMIN' ||
+                            currentUser.role === 'ARSIPARIS' ||
+                            isNaskahOwnedByKonseptor(item, currentUser)) && (
                           <button
                             onClick={() => onOpenUnggahFinalModal(item)}
                             className="px-4 py-2 bg-[#0f4c82] hover:bg-[#0a335a] text-white font-bold rounded-xl shadow-xs shrink-0 flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -953,6 +978,16 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                   </div>
                 );
               })}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                <PaginationControls
+                  totalItems={filteredMySubmissions.length}
+                  currentPage={safeTimelinePage}
+                  pageSize={timelinePageSize}
+                  onPageChange={setTimelinePage}
+                  onPageSizeChange={setTimelinePageSize}
+                  itemLabel="pengajuan naskah"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -1039,9 +1074,9 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                       className="mt-0.5 text-[#0f4c82] focus:ring-[#0f4c82]"
                     />
                     <div>
-                      <div className="font-bold text-xs text-slate-900">K – Keputusan (SK)</div>
+                      <div className="font-bold text-xs text-slate-900">K – Khusus</div>
                       <div className="text-[11px] text-slate-500">
-                        Keputusan Kepala BPS / Keputusan Penetapan resmi
+                        Surat Khusus
                       </div>
                     </div>
                   </label>
@@ -1542,6 +1577,8 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
         <NaskahTimelineModal
           naskah={naskahList.find((n) => n.id === selectedTimelineNaskah.id) || selectedTimelineNaskah}
           currentUser={currentUser}
+          rootFolderId={config?.googleDriveFolderId}
+          pemetaanVerifikator={config?.pemetaanVerifikator}
           onClose={() => setSelectedTimelineNaskah(null)}
           onOpenRevisiModal={(n) => {
             setSelectedTimelineNaskah(null);

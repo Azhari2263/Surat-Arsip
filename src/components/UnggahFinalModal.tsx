@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Archive, Upload, X, FileText, ShieldCheck, AlertCircle, Eye } from 'lucide-react';
-import { DokumenFinal, NaskahDinas, TipeTandaTangan } from '../types';
+import { AppConfig, DokumenFinal, NaskahDinas, TipeTandaTangan } from '../types';
 import { DirectFileInput, extractBulanFolder, extractTahun } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
 
 interface UnggahFinalModalProps {
   naskah: NaskahDinas;
+  config?: AppConfig;
   onClose: () => void;
   onSubmitFinal: (naskahId: string, dokumenFinal: DokumenFinal) => void;
   onToast: (msg: string) => void;
@@ -13,12 +14,14 @@ interface UnggahFinalModalProps {
 
 export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
   naskah,
+  config,
   onClose,
   onSubmitFinal,
   onToast,
 }) => {
+  const defaultUnitCode = config?.kodeUnit || '6100';
   const [nomorSuratResmi, setNomorSuratResmi] = useState(
-    naskah.nomorSuratDipesan || `B-368/6100/${naskah.klasifikasiArsip}/2026`
+    naskah.nomorSuratDipesan || `B-368/${defaultUnitCode}/${naskah.klasifikasiArsip}/2026`
   );
   const [tanggalPenetapan, setTanggalPenetapan] = useState(
     new Date().toISOString().slice(0, 10)
@@ -89,7 +92,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
     setFormError(null);
 
     const now = new Date();
-    const waktuUnggah = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
+    const waktuUnggah = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 
     // format tanggal penetapan ke dd/MM/yyyy
     const parts = tanggalPenetapan.split('-');
@@ -105,7 +108,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
       dataUrl: uploadedPdf.dataUrl,
       waktuUnggah,
       klasifikasiArsip: naskah.klasifikasiArsip,
-      kodeUnitArsip: '6100',
+      kodeUnitArsip: defaultUnitCode,
       tingkatKeamanan,
       lokasiPenyimpanan: lokasiPenyimpanan.trim(),
     };
@@ -329,6 +332,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
 
       <FilePreviewModal
         file={previewFile}
+        rootFolderId={config?.googleDriveFolderId}
         onClose={() => setPreviewFile(null)}
         onToast={onToast}
       />

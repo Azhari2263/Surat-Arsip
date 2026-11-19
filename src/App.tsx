@@ -8,6 +8,7 @@ import {
   DriveArchiveFile,
   JenisNaskahDinas,
   NaskahDinas,
+  ReferensiPedomanData,
   RiwayatPenghapusanAudit,
   SubmitResult,
   SubmitSuratPayload,
@@ -39,6 +40,9 @@ import {
   deleteArsipItem,
   terbitkanNomorSuratNaskah,
   bukaKembaliNaskahAdmin,
+  filterNaskahForUser,
+  isNaskahAssignedToVerifikator,
+  isNaskahOwnedByKonseptor,
 } from './utils/naskahStorage';
 import {
   getStoredUserList,
@@ -48,6 +52,11 @@ import {
   deleteUserItem,
   getStandardInitialAccounts,
 } from './utils/userStorage';
+import {
+  getStoredReferensiData,
+  normalizeReferensiData,
+  saveStoredReferensiData,
+} from './utils/referensiStorage';
 import { DEFAULT_CONFIG } from './data/bpsClassifications';
 import { INITIAL_SURAT_LIST } from './data/initialData';
 import { INITIAL_NASKAH_LIST } from './data/initialNaskahData';
@@ -86,8 +95,18 @@ import {
   syncSaveUser,
   syncDeleteUser,
   syncSaveSpreadsheetConfig,
+  syncSaveReferensiData,
   syncLogActivity,
 } from './utils/apiSync';
+import {
+  clearAuthSessionStorage,
+  hashPassword,
+  readValidSession,
+  sanitizeUserForSession,
+  saveAuthSession,
+  touchSessionActivity,
+} from './utils/authSecurity';
+import { submitSuratWithConflictResync } from './utils/concurrencySync';
 import { ExternalLink, Layers, FileText, Table2, BarChart3, ShieldAlert } from 'lucide-react';
 import { parseCurrentRoute, navigateTo, checkTabPermission } from './utils/router';
 import {
@@ -100,7 +119,6 @@ import {
   extractDriveFileId,
 } from './utils/googleDriveSync';
 
-const STORAGE_KEY_AUTH_USER = 'bps_kalbar_active_user_v1';
 const STORAGE_KEY_NOTIFIKASI = 'bps_kalbar_notifikasi_v1';
 const STORAGE_KEY_AUDIT_PENGHAPUSAN = 'bps_kalbar_audit_penghapusan_v1';
 
@@ -156,31 +174,31 @@ function mapRemoteLogToNotifikasi(rawLog: any): AktivitasNotifikasi {
   switch (tipeAktivitas) {
     case 'PENGAJUAN_DRAF':
       defaultJudul = `Draf Baru Diajukan${regLabel}`;
-      defaultRoles = ['ADMIN', ...ALL_VERIFIER_ROLES];
+      defaultRoles = ['ADMIN'];
       break;
     case 'VERIFIKASI_SETUJU':
       defaultJudul = `Draf Disetujui${regLabel}`;
-      defaultRoles = ['ADMIN', 'ARSIPARIS', 'KONSEPTOR'];
+      defaultRoles = ['ADMIN', 'ARSIPARIS'];
       break;
     case 'VERIFIKASI_PERBAIKAN':
       defaultJudul = `Perlu Perbaikan${regLabel}`;
-      defaultRoles = ['ADMIN', 'KONSEPTOR'];
+      defaultRoles = ['ADMIN'];
       break;
     case 'VERIFIKASI_TOLAK':
       defaultJudul = `Draf Ditolak${regLabel}`;
-      defaultRoles = ['ADMIN', 'KONSEPTOR'];
+      defaultRoles = ['ADMIN'];
       break;
     case 'NOMOR_TERBIT':
       defaultJudul = `Nomor Surat Terbit${suratLabel}`;
-      defaultRoles = ['ADMIN', 'ARSIPARIS', 'KONSEPTOR'];
+      defaultRoles = ['ADMIN', 'ARSIPARIS'];
       break;
     case 'UNGGAH_FINAL':
       defaultJudul = `Arsip Final Tersimpan${suratLabel}`;
-      defaultRoles = ['ADMIN', 'ARSIPARIS', 'KONSEPTOR'];
+      defaultRoles = ['ADMIN', 'ARSIPARIS'];
       break;
     case 'BUKA_KEMBALI':
       defaultJudul = `Pengajuan Dibuka Kembali${regLabel}`;
-      defaultRoles = ['ADMIN', 'KONSEPTOR', ...ALL_VERIFIER_ROLES];
+      defaultRoles = ['ADMIN'];
       break;
     case 'HAPUS_NASKAH':
       defaultJudul = `Naskah Dihapus${regLabel}`;
@@ -214,6 +232,8 @@ function mapRemoteLogToNotifikasi(rawLog: any): AktivitasNotifikasi {
     tipeAktivitas,
     targetRoles,
     targetKonseptor: rawLog?.targetKonseptor ? String(rawLog.targetKonseptor) : undefined,
+    targetKonseptorId: rawLog?.targetKonseptorId ? String(rawLog.targetKonseptorId) : undefined,
+    targetKonseptorUsername: rawLog?.targetKonseptorUsername ? String(rawLog.targetKonseptorUsername) : undefined,
     dibaca: Boolean(rawLog?.dibaca),
   };
 }
@@ -293,6 +313,7 @@ export default function App() {
   const [naskahList, setNaskahList] = useState<NaskahDinas[]>(getStoredNaskahList);
   const [arsipSheetList, setArsipSheetList] = useState<ArsipDigitalRecord[]>([]);
   const [driveFilesList, setDriveFilesList] = useState<DriveArchiveFile[]>([]);
+  const [referensiData, setReferensiData] = useState<ReferensiPedomanData>(getStoredReferensiData);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   // User Management State (bersumber dari Google Spreadsheet sheet Pengguna)
@@ -302,22 +323,15 @@ export default function App() {
   });
   const [isSyncingUsers, setIsSyncingUsers] = useState<boolean>(false);
 
-  // Authentication State
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_AUTH_USER);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const list = getStoredUserList();
-        const activeList = list.length > 0 ? list : getStandardInitialAccounts();
-        const matched = activeList.find((u) => u.id === parsed.id || u.username.toLowerCase() === parsed.username.toLowerCase());
-        return matched || null;
-      }
-      return null; // Show Login Screen first if not logged in
-    } catch {
-      return null;
-    }
-  });
+  // Authentication State (dengan validasi kedaluwarsa sesi & sanitasi kredensial)
+  const initialSessionRef = useRef<{ user: UserProfile | null; expiredReason?: string } | null>(null);
+  if (initialSessionRef.current === null) {
+    initialSessionRef.current = readValidSession(userList);
+  }
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(initialSessionRef.current.user);
+  const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(
+    initialSessionRef.current.expiredReason || null
+  );
 
   // Active Navigation Tab with Route Sync
   const [activeTab, setActiveTab] = useState<MainNavTab>(() => {
@@ -427,8 +441,10 @@ export default function App() {
     });
   };
 
-  // Ref to track last seen naskah list for diffing during polling
+  // Ref to track last seen naskah list for diffing during polling & next server registration number floor
   const previousNaskahMapRef = useRef<Map<string, NaskahDinas>>(new Map());
+  const serverNextNomorRef = useRef<string | undefined>(undefined);
+  const lastReferensiMutationAtRef = useRef<number>(0);
 
   // Continuous background sync from Spreadsheet and periodic polling
   useEffect(() => {
@@ -439,9 +455,13 @@ export default function App() {
 
     const performSync = async (isInitial = false) => {
       if (isInitial) setIsSyncing(true);
+      const syncStartedAt = Date.now();
       try {
-        const res = await fetchSpreadsheetData(config);
+        const res = await fetchSpreadsheetData(config, currentUser);
         if (!isMounted || !res.success) return;
+        if (res.nextNomorRegistrasi) {
+          serverNextNomorRef.current = res.nextNomorRegistrasi;
+        }
 
         // Remote Config Auto-Sync (hanya gabungkan kunci bernilai valid)
         if (res.remoteConfig && Object.keys(res.remoteConfig).length > 0) {
@@ -460,6 +480,22 @@ export default function App() {
             if (rc.updatedBy) safeRemote.updatedBy = rc.updatedBy;
             const merged = { ...prev, ...safeRemote };
             saveStoredConfig(merged);
+            return merged;
+          });
+        }
+
+        // Referensi & Pedoman Auto-Sync dari Sheet ReferensiPedoman
+        if (
+          res.referensiData &&
+          Object.keys(res.referensiData).length > 0 &&
+          syncStartedAt >= lastReferensiMutationAtRef.current
+        ) {
+          setReferensiData((prev) => {
+            const merged = normalizeReferensiData({
+              ...prev,
+              ...res.referensiData,
+            });
+            saveStoredReferensiData(merged);
             return merged;
           });
         }
@@ -487,7 +523,14 @@ export default function App() {
             const fresh = res.userList!.find(
               (u) => u.id === curr.id || u.username.toLowerCase() === curr.username.toLowerCase()
             );
-            return fresh || curr;
+            if (!fresh) return curr;
+            if (fresh.statusAktif === false) {
+              clearAuthSessionStorage();
+              setSessionExpiredMessage('Akun Anda telah dinonaktifkan oleh Administrator.');
+              window.location.hash = '#/login';
+              return null;
+            }
+            return sanitizeUserForSession(fresh);
           });
         }
 
@@ -509,8 +552,10 @@ export default function App() {
                     naskahId: freshItem.id,
                     nomorRegistrasi: freshItem.nomorRegistrasi,
                     tipeAktivitas: 'PENGAJUAN_DRAF',
-                    targetRoles: ['ADMIN', freshItem.roleVerifikatorDitunjuk],
+                    targetRoles: ['ADMIN', freshItem.roleVerifikatorDitunjuk].filter(Boolean),
                     targetKonseptor: freshItem.namaKonseptor,
+                    targetKonseptorId: freshItem.konseptorId,
+                    targetKonseptorUsername: freshItem.konseptorUsername,
                   },
                   { syncRemote: false }
                 );
@@ -551,8 +596,10 @@ export default function App() {
                     nomorRegistrasi: freshItem.nomorRegistrasi,
                     nomorSurat: freshItem.nomorSuratDipesan,
                     tipeAktivitas: notifType,
-                    targetRoles: ['ADMIN', 'ARSIPARIS', freshItem.roleVerifikatorDitunjuk],
+                    targetRoles: ['ADMIN', 'ARSIPARIS', freshItem.roleVerifikatorDitunjuk].filter(Boolean),
                     targetKonseptor: freshItem.namaKonseptor,
+                    targetKonseptorId: freshItem.konseptorId,
+                    targetKonseptorUsername: freshItem.konseptorUsername,
                   },
                   { syncRemote: false }
                 );
@@ -618,7 +665,14 @@ export default function App() {
       isMounted = false;
       clearInterval(pollingTimer);
     };
-  }, [config.appsScriptUrl, config.spreadsheetId, config.syncIntervalSeconds]);
+  }, [
+    config.appsScriptUrl,
+    config.spreadsheetId,
+    config.syncIntervalSeconds,
+    currentUser?.id,
+    currentUser?.username,
+    currentUser?.role,
+  ]);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -649,7 +703,13 @@ export default function App() {
     }
     setActiveTab(tab);
     if (tab === 'penomoran' && subTab && ['register', 'kosong', 'stats', 'form'].includes(subTab)) {
-      setPenomoranSubTab(subTab as 'register' | 'kosong' | 'stats' | 'form');
+      const safeSubTab =
+        subTab === 'form' && currentUser.role === 'VIEWER'
+          ? 'register'
+          : (subTab as 'register' | 'kosong' | 'stats' | 'form');
+      setPenomoranSubTab(safeSubTab);
+      navigateTo(tab, safeSubTab);
+      return;
     }
     navigateTo(tab, subTab);
   };
@@ -680,7 +740,12 @@ export default function App() {
 
       setActiveTab(route.tab);
       if (route.tab === 'penomoran' && route.subTab && ['register', 'kosong', 'stats', 'form'].includes(route.subTab)) {
-        setPenomoranSubTab(route.subTab as 'register' | 'kosong' | 'stats' | 'form');
+        if (route.subTab === 'form' && currentUser.role === 'VIEWER') {
+          setPenomoranSubTab('register');
+          navigateTo('penomoran', 'register');
+        } else {
+          setPenomoranSubTab(route.subTab as 'register' | 'kosong' | 'stats' | 'form');
+        }
       }
     };
 
@@ -693,49 +758,113 @@ export default function App() {
     };
   }, [currentUser]);
 
-  // Handle Login & Logout
-  const handleLoginSuccess = (user: UserProfile) => {
-    setCurrentUser(user);
-    try {
-      localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(user));
-    } catch {
-      // ignore
+  // Pemantauan Kedaluwarsa Sesi (Idle 30 menit & Maksimal 8 jam) + Aktivitas Pengguna
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let lastTouchAt = Date.now();
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastTouchAt < 15000) return;
+      lastTouchAt = now;
+      const status = touchSessionActivity(now);
+      if (!status.active) {
+        handleLogout(status.expiredReason || 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+      }
+    };
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+    ];
+    activityEvents.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
+
+    const expiryCheckInterval = window.setInterval(() => {
+      const check = readValidSession(userList);
+      if (!check.user) {
+        handleLogout(check.expiredReason || 'Sesi login Anda telah kedaluwarsa. Silakan masuk kembali.');
+      }
+    }, 15000);
+
+    return () => {
+      activityEvents.forEach((evt) => window.removeEventListener(evt, handleActivity));
+      window.clearInterval(expiryCheckInterval);
+    };
+  }, [currentUser, userList]);
+
+  const resetSensitiveTransientState = () => {
+    setSelectedForRevisi(null);
+    setSelectedForFinal(null);
+    setShowSettings(false);
+    setShowSetupDatabase(false);
+    setShowPrintModal(false);
+    setLastSubmittedSurat(null);
+    setPreselectedKosong(null);
+  };
+
+  // Handle Login, Upgrade Password Hash & Logout
+  const handleUpgradeUserPassword = async (user: UserProfile, plainPassword: string) => {
+    const hashedPassword = await hashPassword(plainPassword);
+    const upgradedUser: UserProfile = { ...user, password: hashedPassword };
+    setUserList((prev) => {
+      const nextList = updateUserItem(upgradedUser, prev);
+      saveStoredUserList(nextList);
+      return nextList;
+    });
+    if (config.appsScriptUrl) {
+      syncSaveUser(upgradedUser, config).catch(() => {});
     }
+  };
+
+  const handleLoginSuccess = (user: UserProfile) => {
+    previousNaskahMapRef.current = new Map();
+    serverNextNomorRef.current = undefined;
+    const safeUser = saveAuthSession(user).user;
+    setSessionExpiredMessage(null);
+    setCurrentUser(safeUser);
     const route = parseCurrentRoute();
-    if (!route.isLogin && checkTabPermission(route.tab, user)) {
+    if (!route.isLogin && checkTabPermission(route.tab, safeUser)) {
       setActiveTab(route.tab);
       navigateTo(route.tab, route.subTab);
     } else {
       setActiveTab('dashboard');
       navigateTo('dashboard');
     }
-    showToast(`✔ Berhasil masuk sebagai ${user.nama} (${user.jabatan})`);
+    showToast(`✔ Berhasil masuk sebagai ${safeUser.nama} (${safeUser.jabatan})`);
   };
 
-  const handleLogout = () => {
-    try {
-      localStorage.removeItem(STORAGE_KEY_AUTH_USER);
-    } catch {
-      // ignore
-    }
+  const handleLogout = (expiredReason?: string | unknown) => {
+    const reasonText = typeof expiredReason === 'string' && expiredReason.trim() ? expiredReason.trim() : null;
+    previousNaskahMapRef.current = new Map();
+    serverNextNomorRef.current = undefined;
+    clearAuthSessionStorage();
+    resetSensitiveTransientState();
     setCurrentUser(null);
+    setSessionExpiredMessage(reasonText);
     window.location.hash = '#/login';
-    showToast('✔ Anda telah keluar dari akun.');
+    if (reasonText) {
+      showToast(`⚠ ${reasonText}`);
+    } else {
+      showToast('✔ Anda telah keluar dari akun.');
+    }
   };
 
   const handleSelectUserRole = (user: UserProfile) => {
-    setCurrentUser(user);
-    try {
-      localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(user));
-    } catch {
-      // ignore
-    }
+    previousNaskahMapRef.current = new Map();
+    serverNextNomorRef.current = undefined;
+    resetSensitiveTransientState();
+    const safeUser = saveAuthSession(user).user;
+    setSessionExpiredMessage(null);
+    setCurrentUser(safeUser);
     // If the active tab is not allowed for the new role, redirect to dashboard
-    if (!user.allowedTabs.includes(activeTab)) {
+    if (!safeUser.allowedTabs.includes(activeTab)) {
       setActiveTab('dashboard');
       navigateTo('dashboard');
     }
-    showToast(`✔ Beralih peran ke ${user.nama} (${user.jabatan})`);
+    showToast(`✔ Beralih peran ke ${safeUser.nama} (${safeUser.jabatan})`);
   };
 
   // Derived stats for Penomoran
@@ -743,11 +872,17 @@ export default function App() {
   const nextNomorBaru = useMemo(() => getNextNomorBaru(suratList, config), [suratList, config]);
   const emptyList = useMemo(() => suratList.filter((s) => s.status === 'KOSONG'), [suratList]);
 
+  // Data pengajuan yang disaring ketat sesuai hak akses role & identitas akun login
+  const visibleNaskahList = useMemo(
+    () => filterNaskahForUser(naskahList, currentUser, config.pemetaanVerifikator),
+    [naskahList, currentUser, config.pemetaanVerifikator]
+  );
+
   // Pending count for active user role
   const pendingVerifCount = useMemo(() => {
     if (!currentUser) return 0;
     if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') {
-      return naskahList.filter(
+      return visibleNaskahList.filter(
         (n) =>
           n.status === 'MENUNGGU_VERIFIKASI' ||
           n.status === 'DRAF_DIAJUKAN' ||
@@ -756,20 +891,23 @@ export default function App() {
       ).length;
     }
     if (currentUser.role === 'KONSEPTOR') {
-      return naskahList.filter(
+      return visibleNaskahList.filter(
         (n) =>
-          n.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase() &&
+          isNaskahOwnedByKonseptor(n, currentUser) &&
           (n.status === 'PERLU_PERBAIKAN' ||
             n.status === 'NOMOR_DITERBITKAN' ||
             n.status === 'MENUNGGU_DOKUMEN_FINAL')
       ).length;
     }
-    return naskahList.filter(
-      (n) =>
-        n.roleVerifikatorDitunjuk === currentUser.role &&
-        (n.status === 'MENUNGGU_VERIFIKASI' || n.status === 'DRAF_DIAJUKAN')
-    ).length;
-  }, [naskahList, currentUser]);
+    if (currentUser.role.startsWith('VERIFIKATOR_')) {
+      return visibleNaskahList.filter(
+        (n) =>
+          isNaskahAssignedToVerifikator(n, currentUser, config.pemetaanVerifikator) &&
+          (n.status === 'MENUNGGU_VERIFIKASI' || n.status === 'DRAF_DIAJUKAN')
+      ).length;
+    }
+    return 0;
+  }, [visibleNaskahList, currentUser, config.pemetaanVerifikator]);
 
   // Gabungkan NaskahDinas, Sheet ArsipDigital, dan Drive Archive Files agar Arsip Digital selalu sinkron dan lengkap
   const { mergedNaskahForArsipView, totalArsipCount } = useMemo(() => {
@@ -801,7 +939,7 @@ export default function App() {
       });
     };
 
-    const enrichedList: NaskahDinas[] = naskahList.map((n) => {
+    const enrichedList: NaskahDinas[] = visibleNaskahList.map((n) => {
       const isArchived =
         n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN' || Boolean(n.dokumenFinal);
       if (!isArchived) return n;
@@ -1025,47 +1163,112 @@ export default function App() {
       mergedNaskahForArsipView: enrichedList,
       totalArsipCount: archivedCount,
     };
-  }, [naskahList, arsipSheetList, driveFilesList, config.kodeUnit]);
+  }, [visibleNaskahList, arsipSheetList, driveFilesList, config.kodeUnit, config.googleDriveFolderId]);
+
+  const visibleNaskahIdSet = useMemo(
+    () => new Set(visibleNaskahList.map((n) => n.id)),
+    [visibleNaskahList]
+  );
 
   // Saring notifikasi yang relevan dengan peran dan penugasan pengguna saat ini
   const userFilteredNotifications = useMemo(() => {
     if (!currentUser) return [];
-    if (currentUser.role === 'ADMIN') return notifications;
+    if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') {
+      return notifications;
+    }
 
-    return notifications.filter((notif) => {
-      // Ditujukan ke konseptor spesifik
-      if (
-        notif.targetKonseptor &&
-        notif.targetKonseptor.toLowerCase() === currentUser.nama.toLowerCase()
-      ) {
-        return true;
-      }
-      // Dibuat oleh pengguna saat ini
-      if (notif.pelaku && notif.pelaku.toLowerCase() === currentUser.nama.toLowerCase()) {
-        return true;
-      }
-      // Peran sasaran eksplisit
-      if (notif.targetRoles && notif.targetRoles.includes(currentUser.role)) {
-        return true;
-      }
-      // Arsiparis memantau penomoran & arsip
-      if (
-        currentUser.role === 'ARSIPARIS' &&
-        ['NOMOR_TERBIT', 'UNGGAH_FINAL', 'HAPUS_ARSIP'].includes(notif.tipeAktivitas)
-      ) {
-        return true;
-      }
-      return false;
-    });
-  }, [notifications, currentUser]);
+    if (currentUser.role === 'KONSEPTOR') {
+      const uId = String(currentUser.id || '').trim().toLowerCase();
+      const uUser = String(currentUser.username || '').trim().toLowerCase();
+      const uNama = String(currentUser.nama || '').trim().toLowerCase();
+      return notifications.filter((notif) => {
+        if (notif.naskahId && visibleNaskahIdSet.has(notif.naskahId)) {
+          return true;
+        }
+        const nId = String(notif.targetKonseptorId || '').trim().toLowerCase();
+        const nUser = String(notif.targetKonseptorUsername || '').trim().toLowerCase();
+        if (nId || nUser) {
+          return Boolean((nId && uId && nId === uId) || (nUser && uUser && nUser === uUser));
+        }
+        if (
+          notif.targetKonseptor &&
+          uNama &&
+          notif.targetKonseptor.toLowerCase() === uNama
+        ) {
+          return true;
+        }
+        if (
+          !notif.naskahId &&
+          !notif.targetKonseptor &&
+          notif.targetRoles &&
+          notif.targetRoles.includes('KONSEPTOR')
+        ) {
+          return true;
+        }
+        return false;
+      });
+    }
+
+    if (currentUser.role.startsWith('VERIFIKATOR_')) {
+      return notifications.filter((notif) => {
+        if (notif.naskahId && visibleNaskahIdSet.has(notif.naskahId)) {
+          return true;
+        }
+        if (notif.targetRoles && notif.targetRoles.includes(currentUser.role)) {
+          return true;
+        }
+        if (
+          !notif.naskahId &&
+          notif.pelaku &&
+          notif.pelaku.toLowerCase() === currentUser.nama.toLowerCase()
+        ) {
+          return true;
+        }
+        return false;
+      });
+    }
+
+    return notifications.filter(
+      (notif) => notif.targetRoles && notif.targetRoles.includes(currentUser.role)
+    );
+  }, [notifications, currentUser, visibleNaskahIdSet]);
 
   // ══════════════════════════════════════════════════════════════════
   // NASKAH DINAS HANDLERS
   // ══════════════════════════════════════════════════════════════════
+  const syncSavedNaskahToRemote = async (payloadNaskah: NaskahDinas) => {
+    if (!config.appsScriptUrl) return;
+    try {
+      const res = await sendAppsScriptAction('saveNaskah', payloadNaskah, config);
+      const assignedNomor = res?.data?.nomorRegistrasi;
+      if (res?.success && assignedNomor && assignedNomor !== payloadNaskah.nomorRegistrasi) {
+        serverNextNomorRef.current = undefined;
+        setNaskahList((prev) => {
+          const next = prev.map((item) =>
+            item.id === payloadNaskah.id
+              ? { ...item, nomorRegistrasi: assignedNomor }
+              : item
+          );
+          saveStoredNaskahList(next);
+          return next;
+        });
+      }
+    } catch {
+      // Abaikan kegagalan jaringan sementara
+    }
+  };
+
   const handlePengajuanDraf = (
     data: Omit<NaskahDinas, 'id' | 'nomorRegistrasi' | 'status' | 'riwayatVersi' | 'riwayatVerifikasi' | 'waktuUpdate'>
   ) => {
-    const { updatedList, newNaskah } = addNaskahDinas(data, naskahList);
+    const payloadWithCreator = {
+      ...data,
+      konseptorId: data.konseptorId || currentUser?.id,
+      konseptorUsername: data.konseptorUsername || currentUser?.username,
+    };
+    const { updatedList, newNaskah } = addNaskahDinas(payloadWithCreator, naskahList, {
+      minNextNomor: serverNextNomorRef.current,
+    });
     setNaskahList(updatedList);
     showToast(`✔ Draf ${newNaskah.nomorRegistrasi} berhasil diajukan dan diteruskan ke ${newNaskah.verifikatorDitunjuk}!`);
 
@@ -1078,8 +1281,10 @@ export default function App() {
       naskahId: newNaskah.id,
       nomorRegistrasi: newNaskah.nomorRegistrasi,
       tipeAktivitas: 'PENGAJUAN_DRAF',
-      targetRoles: ['ADMIN', newNaskah.roleVerifikatorDitunjuk],
+      targetRoles: ['ADMIN', newNaskah.roleVerifikatorDitunjuk].filter(Boolean),
       targetKonseptor: newNaskah.namaKonseptor,
+      targetKonseptorId: newNaskah.konseptorId,
+      targetKonseptorUsername: newNaskah.konseptorUsername,
     });
 
     if (currentUser?.allowedTabs.includes('verifikasi')) {
@@ -1112,17 +1317,13 @@ export default function App() {
             saveStoredNaskahList(next);
             return next;
           });
-          if (config.appsScriptUrl) {
-            sendAppsScriptAction('saveNaskah', withDrive, config).catch(() => {});
-          }
-        } else if (config.appsScriptUrl) {
-          sendAppsScriptAction('saveNaskah', newNaskah, config).catch(() => {});
+          syncSavedNaskahToRemote(withDrive);
+        } else {
+          syncSavedNaskahToRemote(newNaskah);
         }
       })
       .catch(() => {
-        if (config.appsScriptUrl) {
-          sendAppsScriptAction('saveNaskah', newNaskah, config).catch(() => {});
-        }
+        syncSavedNaskahToRemote(newNaskah);
       });
   };
 
@@ -1142,7 +1343,8 @@ export default function App() {
         catatan,
         checklist,
       },
-      naskahList
+      naskahList,
+      { id: currentUser.id, username: currentUser.username }
     );
     setNaskahList(updatedList);
 
@@ -1184,16 +1386,18 @@ export default function App() {
       tipeAktivitas: notifTipe,
       targetRoles: ['ADMIN', changedItem?.roleVerifikatorDitunjuk || ''].filter(Boolean),
       targetKonseptor: changedItem?.namaKonseptor,
+      targetKonseptorId: changedItem?.konseptorId,
+      targetKonseptorUsername: changedItem?.konseptorUsername,
     });
   };
 
-  const handleTerbitkanNomorSurat = (naskah: NaskahDinas, customKodeSurat?: 'B' | 'K' | 'R') => {
+  const handleTerbitkanNomorSurat = async (naskah: NaskahDinas, customKodeSurat?: 'B' | 'K' | 'R') => {
     if (!currentUser) return;
 
     // Kewenangan penerbitan nomor: Admin dan Verifikator yang bertugas
     const isAssignedVerifier =
-      currentUser.role === naskah.roleVerifikatorDitunjuk ||
-      currentUser.nama.toLowerCase() === naskah.verifikatorDitunjuk.toLowerCase();
+      currentUser.role.startsWith('VERIFIKATOR_') &&
+      isNaskahAssignedToVerifikator(naskah, currentUser, config.pemetaanVerifikator);
 
     if (currentUser.role !== 'ADMIN' && !isAssignedVerifier) {
       showToast('✕ Hanya Administrator dan Verifikator yang bertugas yang berwenang menerbitkan nomor surat.');
@@ -1223,61 +1427,76 @@ export default function App() {
       nomorUrutKosong: isKosongMode ? naskah.nomorUrutKosongDipilih : null,
     };
 
-    const { updatedList: newSuratList, result } = processSubmitSurat(
-      payload,
-      config,
-      suratList,
-      false
-    );
+    const outcome = await submitSuratWithConflictResync(payload, config, suratList, false, {
+      authUser: currentUser,
+    });
+    setSuratList(outcome.updatedSuratList);
+    saveStoredSuratList(outcome.updatedSuratList);
 
-    if (result.success && result.data) {
-      setSuratList(newSuratList);
-      saveStoredSuratList(newSuratList);
+    let latestNaskahList = naskahList;
+    if (outcome.fetchedData?.naskahList) {
+      latestNaskahList = mergeRemoteNaskahPreservingLocalFiles(
+        outcome.fetchedData.naskahList,
+        naskahList,
+        config.googleDriveFolderId
+      );
+      setNaskahList(latestNaskahList);
+      saveStoredNaskahList(latestNaskahList);
+    }
+    if (outcome.fetchedData?.arsipList) {
+      setArsipSheetList(outcome.fetchedData.arsipList);
+    }
 
+    if (outcome.ok && outcome.result.success && outcome.result.data) {
       try {
         const { updatedList: newNaskahList, updatedNaskah } = terbitkanNomorSuratNaskah(
           naskah.id,
-          result.data.nomorSuratLengkap,
-          result.data.id,
-          result.data.nomorUrut,
+          outcome.result.data.nomorSuratLengkap,
+          outcome.result.data.id,
+          outcome.result.data.nomorUrut,
           currentUser.nama,
           currentUser.role,
-          naskahList
+          latestNaskahList
         );
 
         setNaskahList(newNaskahList);
         saveStoredNaskahList(newNaskahList);
 
-        showToast(
-          `✔ Nomor surat #${result.data.nomorUrut} (${result.data.nomorSuratLengkap}) berhasil diterbitkan dan terhubung dengan ${naskah.nomorRegistrasi}!`
-        );
+        if (outcome.resynced && outcome.previousOccupiedNomor) {
+          showToast(
+            `✔ Nomor #${outcome.previousOccupiedNomor} sempat terpakai pengguna lain. Sinkronisasi otomatis menerbitkan #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) untuk ${naskah.nomorRegistrasi}!`
+          );
+        } else {
+          showToast(
+            `✔ Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) berhasil diterbitkan dan terhubung dengan ${naskah.nomorRegistrasi}!`
+          );
+        }
 
         // Catat notifikasi aktivitas real-time
         addActivityNotification({
-          judul: `Nomor Surat Terbit: ${result.data.nomorSuratLengkap}`,
-          deskripsi: `Nomor surat #${result.data.nomorUrut} (${result.data.nomorSuratLengkap}) resmi diterbitkan untuk ${naskah.namaKonseptor}. Silakan proses TTD & berkas final.`,
+          judul: `Nomor Surat Terbit: ${outcome.result.data.nomorSuratLengkap}`,
+          deskripsi: `Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) resmi diterbitkan untuk ${naskah.namaKonseptor}. Silakan proses TTD & berkas final.`,
           pelaku: currentUser.nama,
           rolePelaku: currentUser.role,
           naskahId: naskah.id,
           nomorRegistrasi: naskah.nomorRegistrasi,
-          nomorSurat: result.data.nomorSuratLengkap,
+          nomorSurat: outcome.result.data.nomorSuratLengkap,
           tipeAktivitas: 'NOMOR_TERBIT',
-          targetRoles: ['ADMIN', 'ARSIPARIS', naskah.roleVerifikatorDitunjuk],
+          targetRoles: ['ADMIN', 'ARSIPARIS', naskah.roleVerifikatorDitunjuk].filter(Boolean),
           targetKonseptor: naskah.namaKonseptor,
+          targetKonseptorId: naskah.konseptorId,
+          targetKonseptorUsername: naskah.konseptorUsername,
         });
 
-        // Background sync to Google Spreadsheet
-        if (config.appsScriptUrl) {
-          sendAppsScriptAction('submitSurat', result.data, config).catch(() => {});
-          if (updatedNaskah) {
-            sendAppsScriptAction('saveNaskah', updatedNaskah, config).catch(() => {});
-          }
+        // Sync update naskah ke Google Spreadsheet
+        if (config.appsScriptUrl && updatedNaskah) {
+          sendAppsScriptAction('saveNaskah', updatedNaskah, config).catch(() => {});
         }
       } catch (err: any) {
         showToast(`✕ Gagal menerbitkan nomor: ${err.message}`);
       }
     } else {
-      showToast(`✕ Gagal membuat nomor surat: ${result.error || 'Terjadi kesalahan'}`);
+      showToast(`✕ Gagal membuat nomor surat: ${outcome.result.error || outcome.error || 'Terjadi kesalahan'}`);
     }
   };
 
@@ -1309,6 +1528,8 @@ export default function App() {
         tipeAktivitas: 'BUKA_KEMBALI',
         targetRoles: ['ADMIN', updatedNaskah?.roleVerifikatorDitunjuk || ''].filter(Boolean),
         targetKonseptor: updatedNaskah?.namaKonseptor,
+        targetKonseptorId: updatedNaskah?.konseptorId,
+        targetKonseptorUsername: updatedNaskah?.konseptorUsername,
       });
 
       if (updatedNaskah && config.appsScriptUrl) {
@@ -1344,8 +1565,10 @@ export default function App() {
         naskahId,
         nomorRegistrasi: changedItem.nomorRegistrasi,
         tipeAktivitas: 'PENGAJUAN_DRAF',
-        targetRoles: ['ADMIN', changedItem.roleVerifikatorDitunjuk],
+        targetRoles: ['ADMIN', changedItem.roleVerifikatorDitunjuk].filter(Boolean),
         targetKonseptor: changedItem.namaKonseptor,
+        targetKonseptorId: changedItem.konseptorId,
+        targetKonseptorUsername: changedItem.konseptorUsername,
       });
 
       // Re-upload/update draft in Google Drive without duplicate files
@@ -1417,6 +1640,8 @@ export default function App() {
       tipeAktivitas: 'UNGGAH_FINAL',
       targetRoles: ['ADMIN', 'ARSIPARIS', targetNaskah?.roleVerifikatorDitunjuk || ''].filter(Boolean),
       targetKonseptor: targetNaskah?.namaKonseptor,
+      targetKonseptorId: targetNaskah?.konseptorId,
+      targetKonseptorUsername: targetNaskah?.konseptorUsername,
     });
 
     // Upload & organize final document into Google Drive (Tahun > Tim Kerja > Bulan > Arsip)
@@ -1471,11 +1696,14 @@ export default function App() {
   const handleDeleteNaskah = async (naskah: NaskahDinas) => {
     if (!currentUser) return;
 
-    // Validasi Hak Akses: Admin atau Konseptor pembuat draf (apabila belum sah/final)
-    const isOwner = currentUser.nama.toLowerCase() === naskah.namaKonseptor.toLowerCase();
+    // Validasi Hak Akses: Admin atau Konseptor pembuat draf (apabila belum diterbitkan nomor/diarsipkan)
+    const isOwner = isNaskahOwnedByKonseptor(naskah, currentUser);
     const canDelete =
       currentUser.role === 'ADMIN' ||
-      (isOwner && (naskah.status === 'DRAF_DIAJUKAN' || naskah.status === 'PERLU_PERBAIKAN'));
+      (isOwner &&
+        ['DRAFT', 'DRAF_DIAJUKAN', 'MENUNGGU_VERIFIKASI', 'PERLU_PERBAIKAN'].includes(
+          naskah.status
+        ));
 
     if (!canDelete) {
       showToast('✕ Anda tidak memiliki kewenangan untuk menghapus naskah dinas ini.');
@@ -1538,7 +1766,10 @@ export default function App() {
       rolePelaku: currentUser.role,
       nomorRegistrasi: naskah.nomorRegistrasi,
       tipeAktivitas: 'HAPUS_NASKAH',
-      targetRoles: ['ADMIN', naskah.roleVerifikatorDitunjuk],
+      targetRoles: ['ADMIN', naskah.roleVerifikatorDitunjuk].filter(Boolean),
+      targetKonseptor: naskah.namaKonseptor,
+      targetKonseptorId: naskah.konseptorId,
+      targetKonseptorUsername: naskah.konseptorUsername,
     });
 
     if (!driveRes.success && driveFileIds.length > 0) {
@@ -1657,8 +1888,11 @@ export default function App() {
     }
     setIsSyncing(true);
     try {
-      const res = await fetchSpreadsheetData(config);
+      const res = await fetchSpreadsheetData(config, currentUser);
       if (res.success) {
+        if (res.nextNomorRegistrasi) {
+          serverNextNomorRef.current = res.nextNomorRegistrasi;
+        }
         if (Array.isArray(res.suratList)) {
           setSuratList(res.suratList);
           saveStoredSuratList(res.suratList);
@@ -1687,12 +1921,32 @@ export default function App() {
           setUserList(res.userList);
           saveStoredUserList(res.userList);
         }
+        if (res.referensiData && Object.keys(res.referensiData).length > 0) {
+          setReferensiData((prev) => {
+            const merged = normalizeReferensiData({
+              ...prev,
+              ...res.referensiData,
+            });
+            saveStoredReferensiData(merged);
+            return merged;
+          });
+        }
         if (Array.isArray(res.activityLogs) && res.activityLogs.length > 0) {
           setNotifications((prevNotifs) => {
             const existingIds = new Set(prevNotifs.map((n) => n.id));
+            const existingSignatures = new Set(
+              prevNotifs.map((n) => `${n.tipeAktivitas}|${n.nomorRegistrasi || ''}|${n.nomorSurat || ''}|${n.waktu}`)
+            );
             const mappedNew = res.activityLogs!
               .map((raw) => mapRemoteLogToNotifikasi(raw))
-              .filter((n) => !existingIds.has(n.id));
+              .filter((n) => {
+                if (existingIds.has(n.id)) return false;
+                const sig = `${n.tipeAktivitas}|${n.nomorRegistrasi || ''}|${n.nomorSurat || ''}|${n.waktu}`;
+                if (existingSignatures.has(sig)) return false;
+                existingIds.add(n.id);
+                existingSignatures.add(sig);
+                return true;
+              });
             if (mappedNew.length > 0) {
               const combined = [...mappedNew, ...prevNotifs].slice(0, 100);
               try {
@@ -1727,7 +1981,7 @@ export default function App() {
     }
     setIsSyncingUsers(true);
     try {
-      const res = await fetchSpreadsheetData(config);
+      const res = await fetchSpreadsheetData(config, currentUser);
       if (res.success && Array.isArray(res.userList) && res.userList.length > 0) {
         setUserList(res.userList);
         saveStoredUserList(res.userList);
@@ -1751,10 +2005,8 @@ export default function App() {
       currentUser &&
       (currentUser.id === userToSave.id || currentUser.username.toLowerCase() === userToSave.username.toLowerCase())
     ) {
-      setCurrentUser(userToSave);
-      try {
-        localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(userToSave));
-      } catch {}
+      const safeUser = saveAuthSession(userToSave).user;
+      setCurrentUser(safeUser);
     }
 
     try {
@@ -1764,11 +2016,15 @@ export default function App() {
           showToast(`✔ Akun "${userToSave.nama}" berhasil disimpan ke Google Spreadsheet.`);
           return true;
         }
+        showToast(
+          `⚠ Akun "${userToSave.nama}" disimpan lokal, namun sinkronisasi Spreadsheet gagal: ${res.error || 'Respon ditolak'}`
+        );
+        return true;
       }
       showToast(`✔ Akun "${userToSave.nama}" disimpan.`);
       return true;
     } catch {
-      showToast(`✔ Akun "${userToSave.nama}" disimpan.`);
+      showToast(`⚠ Akun "${userToSave.nama}" disimpan lokal (Spreadsheet sedang offline).`);
       return true;
     }
   };
@@ -1785,11 +2041,15 @@ export default function App() {
           showToast(`✔ Akun "${username}" berhasil dihapus dari Google Spreadsheet.`);
           return true;
         }
+        showToast(
+          `⚠ Akun "${username}" dihapus lokal, namun sinkronisasi Spreadsheet gagal: ${res.error || 'Respon ditolak'}`
+        );
+        return true;
       }
       showToast(`✔ Akun "${username}" telah dihapus.`);
       return true;
     } catch {
-      showToast(`✔ Akun "${username}" telah dihapus.`);
+      showToast(`⚠ Akun "${username}" dihapus lokal (Spreadsheet sedang offline).`);
       return true;
     }
   };
@@ -1798,6 +2058,10 @@ export default function App() {
   // PENOMORAN SURAT HANDLERS (CRUD)
   // ══════════════════════════════════════════════════════════════════
   const handleUpdateSurat = (updated: SuratKeluar) => {
+    if (currentUser?.role === 'VIEWER') {
+      showToast('✕ Akun Viewer hanya memiliki akses baca (read-only).');
+      return;
+    }
     const nextList = updateSuratItem(updated, suratList);
     setSuratList(nextList);
     if (config.appsScriptUrl) {
@@ -1807,6 +2071,10 @@ export default function App() {
   };
 
   const handleDeleteSurat = (item: SuratKeluar) => {
+    if (currentUser?.role === 'VIEWER') {
+      showToast('✕ Akun Viewer hanya memiliki akses baca (read-only).');
+      return;
+    }
     const nextList = deleteSuratItem(item.id, suratList);
     setSuratList(nextList);
     if (config.appsScriptUrl) {
@@ -1815,27 +2083,49 @@ export default function App() {
     showToast(`✔ Nomor surat #${item.nomorUrut} (${item.nomorSuratLengkap}) berhasil dihapus.`);
   };
   const handleSubmitSurat = async (payload: SubmitSuratPayload, simulateMonday: boolean) => {
-    await new Promise((res) => setTimeout(res, 500));
-    const { updatedList, result } = processSubmitSurat(
-      payload,
-      config,
-      suratList,
-      simulateMonday
-    );
+    if (currentUser?.role === 'VIEWER') {
+      showToast('✕ Akun Viewer tidak diizinkan mengambil nomor surat.');
+      return;
+    }
 
-    if (result.success && result.data) {
-      setSuratList(updatedList);
-      setLastSubmittedSurat(result);
+    const outcome = await submitSuratWithConflictResync(payload, config, suratList, simulateMonday, {
+      authUser: currentUser,
+    });
+    setSuratList(outcome.updatedSuratList);
+    saveStoredSuratList(outcome.updatedSuratList);
+
+    if (outcome.fetchedData?.naskahList) {
+      const mergedNaskah = mergeRemoteNaskahPreservingLocalFiles(
+        outcome.fetchedData.naskahList,
+        naskahList,
+        config.googleDriveFolderId
+      );
+      setNaskahList(mergedNaskah);
+      saveStoredNaskahList(mergedNaskah);
+    }
+    if (outcome.fetchedData?.arsipList) {
+      setArsipSheetList(outcome.fetchedData.arsipList);
+    }
+
+    if (outcome.ok && outcome.result.success && outcome.result.data) {
+      setLastSubmittedSurat(outcome.result);
       setPreselectedKosong(null);
       setPenomoranSubTab('register');
-      showToast(`✔ Nomor surat ${result.data.nomorSuratLengkap} berhasil diterbitkan!`);
+      navigateTo('penomoran', 'register');
 
-      // Sync to Google Spreadsheet Keluar26
-      if (config.appsScriptUrl) {
-        sendAppsScriptAction('submitSurat', result.data, config).catch(() => {});
+      if (outcome.resynced && outcome.previousOccupiedNomor) {
+        showToast(
+          `✔ Nomor #${outcome.previousOccupiedNomor} sudah terpakai pengguna lain. Sinkronisasi otomatis menerbitkan ${outcome.result.data.nomorSuratLengkap}!`
+        );
+      } else if (outcome.offlineFallback) {
+        showToast(
+          `⚠ Nomor ${outcome.result.data.nomorSuratLengkap} tersimpan lokal (sinkronisasi Spreadsheet tertunda).`
+        );
+      } else {
+        showToast(`✔ Nomor surat ${outcome.result.data.nomorSuratLengkap} berhasil diterbitkan!`);
       }
     } else {
-      showToast(`✕ Gagal: ${result.error || 'Terjadi kesalahan sistem'}`);
+      showToast(`✕ Gagal: ${outcome.result.error || outcome.error || 'Terjadi kesalahan sistem'}`);
     }
   };
 
@@ -1845,10 +2135,21 @@ export default function App() {
   };
 
   const handleClaimKosong = (item: SuratKeluar) => {
+    if (currentUser?.role === 'VIEWER') {
+      showToast('✕ Akun Viewer hanya memiliki akses baca dan tidak dapat mengklaim nomor kosong.');
+      return;
+    }
     setPreselectedKosong(item);
     setLastSubmittedSurat(null);
-    setActiveTab('pengajuan');
-    showToast(`✔ Memilih slot nomor kosong #${item.nomorUrut} (${item.nomorSuratLengkap}) untuk draf pengajuan`);
+    if (currentUser?.allowedTabs.includes('pengajuan')) {
+      handleNavigateTab('pengajuan');
+      showToast(`✔ Memilih slot nomor kosong #${item.nomorUrut} (${item.nomorSuratLengkap}) untuk draf pengajuan`);
+    } else if (currentUser?.allowedTabs.includes('penomoran')) {
+      handleNavigateTab('penomoran', 'form');
+      showToast(`✔ Memilih slot nomor kosong #${item.nomorUrut} (${item.nomorSuratLengkap}) pada formulir penomoran`);
+    } else {
+      handleNavigateTab('dashboard');
+    }
   };
 
   const handleSaveConfig = async (newConfig: AppConfig) => {
@@ -1888,6 +2189,56 @@ export default function App() {
     });
   };
 
+  const handleSaveReferensiData = async (
+    nextData: ReferensiPedomanData,
+    actionDescription?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (currentUser?.role !== 'ADMIN') {
+      const errMsg = 'Hanya pengguna dengan role Admin yang berwenang mengelola konten Referensi & Pedoman.';
+      showToast(`✕ ${errMsg}`);
+      return { success: false, error: errMsg };
+    }
+
+    lastReferensiMutationAtRef.current = Date.now();
+    const normalized = normalizeReferensiData(nextData);
+    setReferensiData(normalized);
+    saveStoredReferensiData(normalized);
+
+    if (config.appsScriptUrl) {
+      try {
+        const res = await syncSaveReferensiData(
+          normalized,
+          config,
+          currentUser ? { nama: currentUser.nama, role: currentUser.role } : undefined
+        );
+        lastReferensiMutationAtRef.current = Date.now();
+        if (!res.success) {
+          const errMsg = res.error || 'Gagal menyimpan data ke sheet ReferensiPedoman Google Spreadsheet.';
+          showToast(`✕ Sinkronisasi Spreadsheet gagal: ${errMsg}`);
+          return { success: false, error: errMsg };
+        }
+      } catch (err: any) {
+        lastReferensiMutationAtRef.current = Date.now();
+        const errMsg = err?.message || 'Gagal menghubungi Google Spreadsheet.';
+        showToast(`✕ Sinkronisasi Spreadsheet gagal: ${errMsg}`);
+        return { success: false, error: errMsg };
+      }
+    }
+
+    if (actionDescription) {
+      addActivityNotification({
+        judul: 'Referensi & Pedoman Diperbarui',
+        deskripsi: `${actionDescription} oleh ${currentUser.nama}.`,
+        pelaku: currentUser.nama,
+        rolePelaku: currentUser.role,
+        tipeAktivitas: 'PENGATURAN_UPDATE',
+        targetRoles: ['ADMIN'],
+      });
+    }
+
+    return { success: true };
+  };
+
   const handleRestoreData = (newList: SuratKeluar[]) => {
     setSuratList(newList);
     saveStoredSuratList(newList);
@@ -1914,6 +2265,8 @@ export default function App() {
         onSyncUsers={handleManualSyncUsers}
         isSyncingUsers={isSyncingUsers}
         onOpenSetupDatabase={() => setShowSetupDatabase(true)}
+        onUpgradeUserPassword={handleUpgradeUserPassword}
+        sessionExpiredMessage={sessionExpiredMessage}
       />
     );
   }
@@ -2012,14 +2365,19 @@ export default function App() {
         {/* TAB 1: DASHBOARD MONITORING (Accessible by all roles) */}
         {isTabPermitted && activeTab === 'dashboard' && (
           <NaskahDashboard
-            naskahList={naskahList}
+            naskahList={visibleNaskahList}
             currentUser={currentUser}
+            config={config}
             onNavigateTab={(tab) => handleNavigateTab(tab)}
             onSelectNaskahDetail={(item) => {
-              if (currentUser.allowedTabs.includes('verifikasi')) {
-                handleNavigateTab('verifikasi');
-              } else if (item.status === 'PERLU_PERBAIKAN' && (currentUser.role === 'KONSEPTOR' || currentUser.role === 'ADMIN')) {
+              if (
+                item.status === 'PERLU_PERBAIKAN' &&
+                (currentUser.role === 'ADMIN' ||
+                  isNaskahOwnedByKonseptor(item, currentUser))
+              ) {
                 setSelectedForRevisi(item);
+              } else if (currentUser.allowedTabs.includes('verifikasi')) {
+                handleNavigateTab('verifikasi');
               } else if (currentUser.allowedTabs.includes('pengajuan')) {
                 handleNavigateTab('pengajuan');
               } else {
@@ -2036,7 +2394,7 @@ export default function App() {
           <PengajuanDrafView
             currentUser={currentUser}
             suratList={suratList}
-            naskahList={naskahList}
+            naskahList={visibleNaskahList}
             preselectedKosong={preselectedKosong}
             config={config}
             onClearPreselectedKosong={() => setPreselectedKosong(null)}
@@ -2054,8 +2412,9 @@ export default function App() {
         {/* TAB 3: MEJA VERIFIKASI (Verifikator Yun/Amanda/Rania/Vivi/Agus, Arsiparis, Admin) */}
         {isTabPermitted && activeTab === 'verifikasi' && (
           <VerifikasiView
-            naskahList={naskahList}
+            naskahList={visibleNaskahList}
             currentUser={currentUser}
+            config={config}
             onVerifikasiKeputusan={handleVerifikasiKeputusan}
             onTerbitkanNomorSurat={handleTerbitkanNomorSurat}
             onBukaKembaliNaskah={handleBukaKembaliNaskah}
@@ -2079,7 +2438,13 @@ export default function App() {
             config={config}
             onUpdateArsip={handleUpdateArsip}
             onDeleteArsip={handleDeleteArsip}
-            onOpenUnggahFinalModal={(naskah) => setSelectedForFinal(naskah)}
+            onOpenUnggahFinalModal={
+              currentUser.role === 'ADMIN' ||
+              currentUser.role === 'ARSIPARIS' ||
+              currentUser.role === 'KONSEPTOR'
+                ? (naskah) => setSelectedForFinal(naskah)
+                : undefined
+            }
             onBukaKembaliNaskah={handleBukaKembaliNaskah}
             onSyncArchive={handleManualSync}
             isSyncing={isSyncing}
@@ -2087,9 +2452,15 @@ export default function App() {
           />
         )}
 
-        {/* TAB 5: REFERENSI & PEDOMAN (All roles) */}
+        {/* TAB 5: REFERENSI & PEDOMAN (All roles, Admin CRUD) */}
         {isTabPermitted && activeTab === 'pedoman' && (
-          <PedomanReferensiView onToast={showToast} />
+          <PedomanReferensiView
+            currentUser={currentUser}
+            config={config}
+            referensiData={referensiData}
+            onSaveReferensiData={handleSaveReferensiData}
+            onToast={showToast}
+          />
         )}
 
         {/* TAB 6: PENOMORAN SURAT KELUAR (Konseptor, Arsiparis, Admin) */}
@@ -2131,17 +2502,19 @@ export default function App() {
                   )}
                 </button>
 
-                <button
-                  onClick={() => handleNavigateTab('penomoran', 'form')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    penomoranSubTab === 'form'
-                      ? 'bg-[#0f4c82] text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Formulir Langsung</span>
-                </button>
+                {currentUser.role !== 'VIEWER' && (
+                  <button
+                    onClick={() => handleNavigateTab('penomoran', 'form')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      penomoranSubTab === 'form'
+                        ? 'bg-[#0f4c82] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Formulir Langsung</span>
+                  </button>
+                )}
 
                 <button
                   onClick={() => handleNavigateTab('penomoran', 'stats')}
@@ -2157,7 +2530,7 @@ export default function App() {
               </div>
 
               <div className="text-[11px] text-slate-500 font-mono-tabular">
-                Spreadsheet: <strong>Keluar26</strong> · Unit: <strong>61000</strong>
+                Spreadsheet: <strong>Keluar26</strong> · Unit: <strong>{config.kodeUnit || '6100'}0</strong>
               </div>
             </div>
 
@@ -2173,9 +2546,9 @@ export default function App() {
               <RegisterTable
                 suratList={suratList}
                 config={config}
-                onClaimKosong={handleClaimKosong}
-                onUpdateSurat={handleUpdateSurat}
-                onDeleteSurat={handleDeleteSurat}
+                onClaimKosong={currentUser.role !== 'VIEWER' ? handleClaimKosong : undefined}
+                onUpdateSurat={currentUser.role !== 'VIEWER' ? handleUpdateSurat : undefined}
+                onDeleteSurat={currentUser.role !== 'VIEWER' ? handleDeleteSurat : undefined}
                 onToast={showToast}
               />
             )}
@@ -2183,16 +2556,20 @@ export default function App() {
             {penomoranSubTab === 'kosong' && (
               <EmptyNumbersView
                 emptyList={emptyList}
-                onClaim={handleClaimKosong}
-                onNavigateToForm={() => {
-                  setLastSubmittedSurat(null);
-                  setPreselectedKosong(null);
-                  handleNavigateTab('penomoran', 'form');
-                }}
+                onClaim={currentUser.role !== 'VIEWER' ? handleClaimKosong : undefined}
+                onNavigateToForm={
+                  currentUser.role !== 'VIEWER'
+                    ? () => {
+                        setLastSubmittedSurat(null);
+                        setPreselectedKosong(null);
+                        handleNavigateTab('penomoran', 'form');
+                      }
+                    : undefined
+                }
               />
             )}
 
-            {penomoranSubTab === 'form' && (
+            {penomoranSubTab === 'form' && currentUser.role !== 'VIEWER' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-8">
                   <LetterForm
@@ -2209,6 +2586,7 @@ export default function App() {
                   {lastSubmittedSurat?.data ? (
                     <ResultCard
                       surat={lastSubmittedSurat.data}
+                      rootFolderId={config.googleDriveFolderId}
                       wasMondayPlaceholderCreated={lastSubmittedSurat.wasMondayPlaceholderCreated}
                       mondayPlaceholderNomor={lastSubmittedSurat.mondayPlaceholderNomor}
                       onReset={handleResetPenomoran}
@@ -2304,6 +2682,7 @@ export default function App() {
       {selectedForFinal && (
         <UnggahFinalModal
           naskah={selectedForFinal}
+          config={config}
           onClose={() => setSelectedForFinal(null)}
           onSubmitFinal={handleSubmitFinal}
           onToast={showToast}
@@ -2333,6 +2712,7 @@ export default function App() {
       {showSetupDatabase && currentUser.role === 'ADMIN' && (
         <SetupDatabaseModal
           config={config}
+          currentUser={currentUser}
           onClose={() => setShowSetupDatabase(false)}
           onSyncComplete={(syncedSurat, syncedNaskah, syncedUsers) => {
             setSuratList(syncedSurat);

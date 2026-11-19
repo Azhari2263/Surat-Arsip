@@ -82,6 +82,8 @@ export interface AktivitasNotifikasi {
   rolePelaku: string;
   targetRoles?: string[];
   targetKonseptor?: string;
+  targetKonseptorId?: string;
+  targetKonseptorUsername?: string;
   dibaca: boolean;
 }
 
@@ -323,10 +325,14 @@ export interface NaskahDinas {
   tujuan?: string; // Tujuan surat dinas (Kepada Yth.)
   unitKerja: string;
   namaKonseptor: string;
+  konseptorId?: string;
+  konseptorUsername?: string;
   tanggalPengajuan: string; // dd/MM/yyyy
   status: StatusNaskah;
   verifikatorDitunjuk: string; // Nama Verifikator resmi
   roleVerifikatorDitunjuk: UserRole;
+  verifikatorId?: string;
+  verifikatorUsername?: string;
   klasifikasiArsip: string;
   alasanPenolakan?: string;
   isReopenedByAdmin?: boolean;
@@ -350,14 +356,22 @@ export interface NaskahDinas {
 
 export interface TemplateNaskah {
   id: string;
-  jenis: JenisNaskahDinas;
+  jenis: JenisNaskahDinas | string;
   judul: string;
   deskripsi: string;
-  format: 'DOCX' | 'PDF';
+  format: 'DOCX' | 'DOC' | 'PDF' | string;
   ukuran: string;
   diperbarui: string;
   struktur: string[];
   keterangan: string;
+  namaFile?: string;
+  mimeType?: string;
+  driveFileId?: string;
+  driveUrl?: string;
+  downloadUrl?: string;
+  driveFolderPath?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PedomanHukum {
@@ -365,7 +379,67 @@ export interface PedomanHukum {
   judul: string;
   nomor: string;
   tahun: string;
-  kategori: 'Peraturan BPS' | 'Undang-Undang' | 'Peraturan ANRI' | 'Pedoman Teknis';
+  kategori: 'Peraturan BPS' | 'Undang-Undang' | 'Peraturan ANRI' | 'Pedoman Teknis' | string;
   deskripsi: string;
   linkDownload?: string;
+  namaFile?: string;
+  ukuran?: string;
+  mimeType?: string;
+  driveFileId?: string;
+  driveUrl?: string;
+  downloadUrl?: string;
+  driveFolderPath?: string;
+  diperbarui?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export interface StandarAnatomiItem {
+  id: string;
+  judul: string;
+  isi: string;
+  warna?: 'blue' | 'emerald' | 'amber' | 'slate';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface StandarTataNaskahData {
+  judul: string;
+  dasarPeraturan: string;
+  kertas: string;
+  kertasDeskripsi: string;
+  margin: {
+    kiri: string;
+    kanan: string;
+    atas: string;
+    bawah: string;
+    deskripsi: string;
+  };
+  font: {
+    pilihan: string;
+    spasi: string;
+    deskripsi: string;
+  };
+  nomorUnitBps: string;
+  kodeSifatSurat: { kode: string; nama: string; deskripsi: string }[];
+  anatomi: StandarAnatomiItem[];
+}
+
+export interface KlasifikasiReferensiItem {
+  id: string;
+  kode: string;
+  nama: string;
+  kategori: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ReferensiPedomanData {
+  templates: TemplateNaskah[];
+  hukumList: PedomanHukum[];
+  standarFormat: StandarTataNaskahData;
+  klasifikasiList: KlasifikasiReferensiItem[];
+  updatedAt?: string;
+  updatedBy?: string;
+}
+

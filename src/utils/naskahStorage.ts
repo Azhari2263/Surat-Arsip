@@ -4,10 +4,12 @@ import {
   LogAktivitasNaskah,
   NaskahDinas,
   StatusNaskah,
+  UserProfile,
   UserRole,
   VersiDokumen,
 } from '../types';
 import { INITIAL_NASKAH_LIST } from '../data/initialNaskahData';
+import { tentukanVerifikator } from '../data/verifikatorData';
 
 const STORAGE_KEY_NASKAH = 'bps_kalbar_naskah_dinas_v1';
 
@@ -31,10 +33,29 @@ export function saveStoredNaskahList(list: NaskahDinas[]): void {
   localStorage.setItem(STORAGE_KEY_NASKAH, JSON.stringify(list));
 }
 
-export function generateNextNomorRegistrasi(list: NaskahDinas[]): string {
+export function generateNextNomorRegistrasi(list: NaskahDinas[], minNextNomor?: string): string {
   const year = new Date().getFullYear();
-  const count = list.length + 1;
-  const seq = String(count).padStart(3, '0');
+  const pattern = new RegExp(`^ND-${year}-(\\d+)$`);
+  let maxSeq = 0;
+  for (const item of list) {
+    const match = String(item.nomorRegistrasi || '').trim().match(pattern);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (!isNaN(num) && num > maxSeq) {
+        maxSeq = num;
+      }
+    }
+  }
+  if (minNextNomor) {
+    const minMatch = String(minNextNomor).trim().match(pattern);
+    if (minMatch) {
+      const minSeq = parseInt(minMatch[1], 10);
+      if (!isNaN(minSeq) && minSeq - 1 > maxSeq) {
+        maxSeq = minSeq - 1;
+      }
+    }
+  }
+  const seq = String(maxSeq + 1).padStart(3, '0');
   return `ND-${year}-${seq}`;
 }
 
@@ -42,12 +63,13 @@ export function addNaskahDinas(
   item: Omit<NaskahDinas, 'id' | 'nomorRegistrasi' | 'status' | 'riwayatVersi' | 'riwayatVerifikasi' | 'waktuUpdate'> & {
     initialStatus?: 'DRAFT' | 'MENUNGGU_VERIFIKASI';
   },
-  currentList: NaskahDinas[]
+  currentList: NaskahDinas[],
+  options?: { minNextNomor?: string }
 ): { updatedList: NaskahDinas[]; newNaskah: NaskahDinas } {
   const now = new Date();
   const waktuStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
   
-  const nomorRegistrasi = generateNextNomorRegistrasi(currentList);
+  const nomorRegistrasi = generateNextNomorRegistrasi(currentList, options?.minNextNomor);
   const id = `nd-${Date.now()}`;
   const statusAwal: StatusNaskah = item.initialStatus || 'MENUNGGU_VERIFIKASI';
 
@@ -93,7 +115,8 @@ export function updateVerifikasiNaskah(
   naskahId: string,
   keputusan: 'DISETUJUI' | 'PERLU_PERBAIKAN' | 'DITOLAK',
   catatanVerif: Omit<CatatanVerifikasi, 'id' | 'waktu' | 'statusKeputusan'>,
-  currentList: NaskahDinas[]
+  currentList: NaskahDinas[],
+  verifierIdentity?: { id?: string; username?: string }
 ): { updatedList: NaskahDinas[]; updatedNaskah?: NaskahDinas } {
   const now = new Date();
   const waktuStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
@@ -137,6 +160,8 @@ export function updateVerifikasiNaskah(
       return {
         ...item,
         status: newStatus,
+        verifikatorId: verifierIdentity?.id || item.verifikatorId,
+        verifikatorUsername: verifierIdentity?.username || item.verifikatorUsername,
         alasanPenolakan: keputusan === 'DITOLAK' ? catatanVerif.catatan : undefined,
         riwayatVerifikasi: [...(item.riwayatVerifikasi || []), entryCatatan],
         riwayatAktivitas: [...(item.riwayatAktivitas || []), logEntry],
@@ -352,48 +377,126 @@ export function bukaKembaliNaskahAdmin(
   return { updatedList, updatedNaskah };
 }
 
-export function filterNaskahByRole(list: NaskahDinas[], role: UserRole): NaskahDinas[] {
-  if (role === 'ADMIN' || role === 'ARSIPARIS') return list;
+export type VerifierMappingMap = Record<
+  string,
+  { nama: string; role: UserRole; deskripsi?: string; jabatan?: string }
+>;
 
-  // Verifikator spesifik berdasarkan 5 penugasan resmi
-  if (role === 'VERIFIKATOR_YUN') {
-    return list.filter(
-      (i) =>
-        i.roleVerifikatorDitunjuk === 'VERIFIKATOR_YUN' ||
-        ['Tim SDM', 'Tim Keuangan', 'SDM dan Hukum', 'Keuangan'].includes(i.unitKerja)
-    );
-  }
-  if (role === 'VERIFIKATOR_AMANDA') {
-    return list.filter(
-      (i) =>
-        i.roleVerifikatorDitunjuk === 'VERIFIKATOR_AMANDA' ||
-        ['Tim Perencanaan', 'Tim Neraca', 'Neraca'].includes(i.unitKerja)
-    );
-  }
-  if (role === 'VERIFIKATOR_RANIA') {
-    return list.filter(
-      (i) =>
-        i.roleVerifikatorDitunjuk === 'VERIFIKATOR_RANIA' ||
-        ['Tim Distribusi', 'Tim Sosial', 'Distribusi', 'Sosial'].includes(i.unitKerja)
-    );
-  }
-  if (role === 'VERIFIKATOR_VIVI') {
-    return list.filter(
-      (i) =>
-        i.roleVerifikatorDitunjuk === 'VERIFIKATOR_VIVI' ||
-        ['Tim Produksi', 'Produksi'].includes(i.unitKerja)
-    );
-  }
-  if (role === 'VERIFIKATOR_AGUS') {
-    return list.filter(
-      (i) =>
-        i.roleVerifikatorDitunjuk === 'VERIFIKATOR_AGUS' ||
-        ['Tim IPDS', 'Tim Umum & Humas', 'Tim Umum', 'IPDS', 'Sekretaris'].includes(i.unitKerja)
-    );
+export function resolveVerifikatorRoleByUnit(
+  unitKerja: string,
+  pemetaanVerifikator?: VerifierMappingMap
+): UserRole {
+  return tentukanVerifikator(unitKerja || '', pemetaanVerifikator).role;
+}
+
+export function isNaskahOwnedByKonseptor(
+  naskah: NaskahDinas,
+  user: Pick<UserProfile, 'id' | 'username' | 'nama' | 'role'> | null | undefined
+): boolean {
+  if (!user) return false;
+  const nId = String(naskah.konseptorId || '').trim().toLowerCase();
+  const nUser = String(naskah.konseptorUsername || '').trim().toLowerCase();
+  const uId = String(user.id || '').trim().toLowerCase();
+  const uUser = String(user.username || '').trim().toLowerCase();
+
+  // Jika identitas akun pembuat tersimpan di database, cocokkan secara ketat berdasarkan akun (bukan display name)
+  if (nId || nUser) {
+    return Boolean((nId && uId && nId === uId) || (nUser && uUser && nUser === uUser));
   }
 
-  // Konseptor & Viewer
-  return list;
+  // Fallback kompatibilitas untuk data pengajuan lama yang belum menyimpan konseptorId/konseptorUsername
+  const nNama = String(naskah.namaKonseptor || '').trim().toLowerCase();
+  const uNama = String(user.nama || '').trim().toLowerCase();
+  return Boolean(nNama && ((uNama && nNama === uNama) || (uUser && nNama === uUser)));
+}
+
+export function isNaskahAssignedToVerifikator(
+  naskah: NaskahDinas,
+  user: Pick<UserProfile, 'id' | 'username' | 'nama' | 'role'> | null | undefined,
+  pemetaanVerifikator?: VerifierMappingMap
+): boolean {
+  if (!user) return false;
+  const nVerifId = String(naskah.verifikatorId || '').trim().toLowerCase();
+  const nVerifUser = String(naskah.verifikatorUsername || '').trim().toLowerCase();
+  const uId = String(user.id || '').trim().toLowerCase();
+  const uUser = String(user.username || '').trim().toLowerCase();
+
+  if ((nVerifId && uId && nVerifId === uId) || (nVerifUser && uUser && nVerifUser === uUser)) {
+    return true;
+  }
+
+  if (naskah.roleVerifikatorDitunjuk === user.role) {
+    return true;
+  }
+
+  // Kompatibilitas data lama saat roleVerifikatorDitunjuk kosong atau ter-default ke ARSIPARIS di GAS
+  if (!naskah.roleVerifikatorDitunjuk || naskah.roleVerifikatorDitunjuk === 'ARSIPARIS') {
+    const resolvedRole = resolveVerifikatorRoleByUnit(naskah.unitKerja, pemetaanVerifikator);
+    if (resolvedRole === user.role) {
+      return true;
+    }
+    const nVerifNama = String(naskah.verifikatorDitunjuk || '').trim().toLowerCase();
+    const uNama = String(user.nama || '').trim().toLowerCase();
+    if (nVerifNama && uNama && nVerifNama === uNama) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function canUserViewNaskah(
+  naskah: NaskahDinas,
+  user: UserProfile | null | undefined,
+  pemetaanVerifikator?: VerifierMappingMap
+): boolean {
+  if (!user) return false;
+  if (user.role === 'ADMIN' || user.role === 'ARSIPARIS' || user.role === 'VIEWER') {
+    return true;
+  }
+  if (user.role === 'KONSEPTOR') {
+    return isNaskahOwnedByKonseptor(naskah, user);
+  }
+  if (user.role.startsWith('VERIFIKATOR_')) {
+    return isNaskahAssignedToVerifikator(naskah, user, pemetaanVerifikator);
+  }
+  return false;
+}
+
+export function filterNaskahForUser(
+  list: NaskahDinas[],
+  user: UserProfile | null | undefined,
+  pemetaanVerifikator?: VerifierMappingMap
+): NaskahDinas[] {
+  if (!user) return [];
+  if (user.role === 'ADMIN' || user.role === 'ARSIPARIS' || user.role === 'VIEWER') {
+    return list;
+  }
+  return list.filter((n) => canUserViewNaskah(n, user, pemetaanVerifikator));
+}
+
+export function filterNaskahByRole(
+  list: NaskahDinas[],
+  role: UserRole,
+  user?: UserProfile | null,
+  pemetaanVerifikator?: VerifierMappingMap
+): NaskahDinas[] {
+  if (user) {
+    return filterNaskahForUser(list, user, pemetaanVerifikator);
+  }
+  if (role === 'ADMIN' || role === 'ARSIPARIS' || role === 'VIEWER') return list;
+  if (role === 'KONSEPTOR') return [];
+
+  if (role.startsWith('VERIFIKATOR_')) {
+    return list.filter(
+      (i) =>
+        i.roleVerifikatorDitunjuk === role ||
+        ((!i.roleVerifikatorDitunjuk || i.roleVerifikatorDitunjuk === 'ARSIPARIS') &&
+          resolveVerifikatorRoleByUnit(i.unitKerja, pemetaanVerifikator) === role)
+    );
+  }
+
+  return [];
 }
 
 export function deleteNaskahDinas(

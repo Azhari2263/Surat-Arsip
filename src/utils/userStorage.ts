@@ -1,4 +1,5 @@
 import { TabKey, UserProfile, UserRole } from '../types';
+import { hashPasswordSync } from './authSecurity';
 
 const STORAGE_KEY_USERS = 'bps_kalbar_users_v2';
 
@@ -42,18 +43,27 @@ export function saveStoredUserList(list: UserProfile[]): void {
   }
 }
 
+function sanitizeUserRoleFields(user: UserProfile): UserProfile {
+  if (user.role === 'KONSEPTOR') {
+    const { nip: _omittedNip, ...rest } = user;
+    return rest;
+  }
+  return user;
+}
+
 export function addUserItem(
   newUser: UserProfile,
   currentList: UserProfile[]
 ): UserProfile[] {
+  const sanitized = sanitizeUserRoleFields(newUser);
   const listCopy = [...currentList];
   const existsIndex = listCopy.findIndex(
-    u => u.username.toLowerCase() === newUser.username.toLowerCase() || u.id === newUser.id
+    u => u.username.toLowerCase() === sanitized.username.toLowerCase() || u.id === sanitized.id
   );
   if (existsIndex >= 0) {
-    listCopy[existsIndex] = newUser;
+    listCopy[existsIndex] = sanitized;
   } else {
-    listCopy.push(newUser);
+    listCopy.push(sanitized);
   }
   saveStoredUserList(listCopy);
   return listCopy;
@@ -63,9 +73,10 @@ export function updateUserItem(
   updatedUser: UserProfile,
   currentList: UserProfile[]
 ): UserProfile[] {
+  const sanitized = sanitizeUserRoleFields(updatedUser);
   const listCopy = currentList.map(u =>
-    u.id === updatedUser.id || u.username.toLowerCase() === updatedUser.username.toLowerCase()
-      ? { ...u, ...updatedUser }
+    u.id === sanitized.id || u.username.toLowerCase() === sanitized.username.toLowerCase()
+      ? sanitizeUserRoleFields({ ...u, ...sanitized })
       : u
   );
   saveStoredUserList(listCopy);
@@ -91,7 +102,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-admin-tu',
       username: 'admin',
-      password: 'bpskalbar61000()',
+      password: hashPasswordSync('bpskalbar6100()', 'bps6100-admin'),
       nip: '197609211999031002',
       role: 'ADMIN',
       nama: 'Administrator Tata Usaha',
@@ -104,7 +115,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-arsiparis-1',
       username: 'arsiparis',
-      password: 'arsiparis61000',
+      password: hashPasswordSync('arsiparis61000', 'bps6100-arsiparis'),
       nip: '197905102003122001',
       role: 'ARSIPARIS',
       nama: 'Arsiparis Ahli BPS Kalbar',
@@ -117,8 +128,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-konseptor-1',
       username: 'konseptor',
-      password: 'konseptor61000',
-      nip: '199503152019011002',
+      password: hashPasswordSync('konseptor61000', 'bps6100-konseptor'),
       role: 'KONSEPTOR',
       nama: 'Dwi Prasetyo, S.Tr.Stat',
       jabatan: 'Statistisi Ahli Pertama / Konseptor',
@@ -130,7 +140,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-verif-yun',
       username: 'yun',
-      password: 'yun61000',
+      password: hashPasswordSync('yun61000', 'bps6100-yun'),
       nip: '198708122010012003',
       role: 'VERIFIKATOR_YUN',
       nama: 'M. Yun Imran, S.E.',
@@ -143,7 +153,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-verif-amanda',
       username: 'amanda',
-      password: 'amanda61000',
+      password: hashPasswordSync('amanda61000', 'bps6100-amanda'),
       nip: '199004222014022004',
       role: 'VERIFIKATOR_AMANDA',
       nama: 'Amanda Putri, A.Md.',
@@ -156,7 +166,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-verif-rania',
       username: 'rania',
-      password: 'rania61000',
+      password: hashPasswordSync('rania61000', 'bps6100-rania'),
       nip: '199211052015032001',
       role: 'VERIFIKATOR_RANIA',
       nama: 'Rania Naila Husna, A.Md.A.B',
@@ -169,7 +179,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-verif-vivi',
       username: 'vivi',
-      password: 'vivi61000',
+      password: hashPasswordSync('vivi61000', 'bps6100-vivi'),
       nip: '198906182012012005',
       role: 'VERIFIKATOR_VIVI',
       nama: 'Alfiana Ayuni, A.Md.',
@@ -182,7 +192,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-verif-agus',
       username: 'agus',
-      password: 'agus61000',
+      password: hashPasswordSync('agus61000', 'bps6100-agus'),
       nip: '198602142009011004',
       role: 'VERIFIKATOR_AGUS',
       nama: 'Agustinus Supriadi, S.M.',
@@ -195,7 +205,7 @@ export function getStandardInitialAccounts(): UserProfile[] {
     {
       id: 'usr-viewer-1',
       username: 'viewer',
-      password: 'viewer61000',
+      password: hashPasswordSync('viewer61000', 'bps6100-viewer'),
       nip: '199801012022011001',
       role: 'VIEWER',
       nama: 'Pengamat / Tamu Eksternal',

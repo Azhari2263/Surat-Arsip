@@ -25,6 +25,7 @@ import {
 import { TabKey, UserProfile, UserRole } from '../types';
 import { mapRoleToAllowedTabs } from '../utils/userStorage';
 import { DAFTAR_TIM_KERJA } from '../data/bpsClassifications';
+import { hashPassword, isPasswordHashed } from '../utils/authSecurity';
 
 interface UserManagementViewProps {
   userList: UserProfile[];
@@ -83,7 +84,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     nip: '',
     nama: '',
     jabatan: '',
-    unitKerja: 'Sosial',
+    unitKerja: 'Tim Sosial',
     role: 'KONSEPTOR',
     lingkupVerifikasi: 'Penyusunan Draf Naskah Dinas',
     statusAktif: true,
@@ -114,7 +115,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       const matchSearch =
         u.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (u.nip && u.nip.includes(searchTerm)) ||
+        (u.role !== 'KONSEPTOR' && u.nip && u.nip.includes(searchTerm)) ||
         u.unitKerja.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.jabatan.toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -140,7 +141,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       nip: '',
       nama: '',
       jabatan: '',
-      unitKerja: 'Sosial',
+      unitKerja: 'Tim Sosial',
       role: 'KONSEPTOR',
       lingkupVerifikasi: 'Penyusunan Draf Naskah Dinas',
       statusAktif: true,
@@ -156,8 +157,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     setFormData({
       id: user.id,
       username: user.username,
-      password: user.password || '',
-      nip: user.nip || '',
+      password: '',
+      nip: user.role === 'KONSEPTOR' ? '' : (user.nip || ''),
       nama: user.nama,
       jabatan: user.jabatan,
       unitKerja: user.unitKerja,
@@ -175,6 +176,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     setFormData((prev) => ({
       ...prev,
       role: newRole,
+      nip: newRole === 'KONSEPTOR' ? '' : prev.nip,
       unitKerja: roleMeta?.defaultUnit || prev.unitKerja,
       lingkupVerifikasi: roleMeta?.desc || prev.lingkupVerifikasi,
     }));
@@ -191,12 +193,21 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     }
 
     if (!formData.nama.trim()) {
-      setFormError('Nama lengkap pegawai wajib diisi.');
+      setFormError(
+        formData.role === 'KONSEPTOR'
+          ? 'Nama akun / tim kerja wajib diisi.'
+          : 'Nama lengkap pegawai wajib diisi.'
+      );
       return;
     }
 
-    if (!formData.password) {
-      setFormError('Kata sandi tidak boleh kosong.');
+    if (modalMode === 'add' && !formData.password) {
+      setFormError('Kata sandi wajib diisi untuk pengguna baru.');
+      return;
+    }
+
+    if (modalMode === 'edit' && !formData.password && !editingUser?.password) {
+      setFormError('Kata sandi wajib diisi karena akun ini belum memiliki sandi tersimpan.');
       return;
     }
 
@@ -211,11 +222,15 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       }
     }
 
+    const hashedPassword = formData.password
+      ? await hashPassword(formData.password)
+      : (editingUser?.password || '');
+
     const payload: UserProfile = {
       id: formData.id || `usr-${Date.now().toString(36)}`,
       username: cleanUsername,
-      password: formData.password,
-      nip: formData.nip.trim() || undefined,
+      password: hashedPassword,
+      nip: formData.role === 'KONSEPTOR' ? undefined : (formData.nip.trim() || undefined),
       nama: formData.nama.trim(),
       jabatan: formData.jabatan.trim() || 'Pegawai BPS',
       unitKerja: formData.unitKerja.trim() || 'Umum',
@@ -448,17 +463,27 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-slate-400 font-mono-tabular">
-                              {u.nip ? `NIP: ${u.nip}` : 'NIP: -'}
-                            </div>
+                            {u.role !== 'KONSEPTOR' && (
+                              <div className="text-[10px] text-slate-400 font-mono-tabular">
+                                {u.nip ? `NIP: ${u.nip}` : 'NIP: -'}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5 font-mono-tabular">
                         <div className="font-bold text-slate-800">@{u.username}</div>
-                        <div className="text-[10px] text-slate-400">
-                          {u.password ? '••••••••' : '(Tanpa sandi)'}
+                        <div className="text-[10px] mt-0.5 flex items-center gap-1">
+                          {u.password ? (
+                            isPasswordHashed(u.password) ? (
+                              <span className="text-emerald-700 font-semibold">Hash SHA-256 + Salt</span>
+                            ) : (
+                              <span className="text-amber-600 font-semibold">Legacy (Auto-upgrade saat login)</span>
+                            )
+                          ) : (
+                            <span className="text-slate-400">(Tanpa sandi)</span>
+                          )}
                         </div>
                       </td>
 
@@ -584,15 +609,23 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                 {/* Password */}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Kata Sandi <span className="text-red-500">*</span>
+                    {modalMode === 'add' ? (
+                      <>Kata Sandi <span className="text-red-500">*</span></>
+                    ) : (
+                      <>Kata Sandi Baru (Opsional)</>
+                    )}
                   </label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      required
+                      required={modalMode === 'add'}
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      placeholder="Masukkan kata sandi akun"
+                      placeholder={
+                        modalMode === 'add'
+                          ? 'Masukkan kata sandi akun'
+                          : 'Kosongkan jika tidak ingin mengubah kata sandi'
+                      }
                       className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0f4c82]"
                     />
                     <button
@@ -604,40 +637,49 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     </button>
                   </div>
                   <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    Disimpan terenkripsi di Google Spreadsheet
+                    {modalMode === 'add'
+                      ? 'Di-hash otomatis dengan SHA-256 + Salt sebelum disimpan'
+                      : 'Jika diisi, kata sandi lama akan diganti dan di-hash SHA-256 + Salt'}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Nama Lengkap */}
+              <div className={`grid grid-cols-1 ${formData.role === 'KONSEPTOR' ? '' : 'sm:grid-cols-2'} gap-4`}>
+                {/* Nama Lengkap / Akun Tim Kerja */}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Nama Lengkap & Gelar <span className="text-red-500">*</span>
+                    {formData.role === 'KONSEPTOR' ? 'Nama Akun / Tim Kerja' : 'Nama Lengkap & Gelar'}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={formData.nama}
                     onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                    placeholder="Contoh: Rania Novita, S.Tr.Stat"
+                    placeholder={
+                      formData.role === 'KONSEPTOR'
+                        ? 'Contoh: Tim Keuangan atau Tim Umum & Humas'
+                        : 'Contoh: Rania Novita, S.Tr.Stat'
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0f4c82]"
                   />
                 </div>
 
-                {/* NIP Pegawai */}
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    NIP Pegawai (18 digit)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.nip}
-                    onChange={(e) => setFormData({ ...formData, nip: e.target.value.replace(/\D/g, '') })}
-                    placeholder="Contoh: 199211052015032001"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs outline-none focus:border-[#0f4c82]"
-                  />
-                </div>
+                {/* NIP Pegawai (Hanya untuk role selain Konseptor) */}
+                {formData.role !== 'KONSEPTOR' && (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      NIP Pegawai (18 digit)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.nip}
+                      onChange={(e) => setFormData({ ...formData, nip: e.target.value.replace(/\D/g, '') })}
+                      placeholder="Contoh: 199211052015032001"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs outline-none focus:border-[#0f4c82]"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Role Selection */}
@@ -690,7 +732,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-[#0f4c82]"
                   >
                     <option value="">— Pilih Tim Kerja —</option>
-                    {DAFTAR_TIM_KERJA.map((tim) => (
+                    {Array.from(
+                      new Set([
+                        ...DAFTAR_TIM_KERJA,
+                        ...AVAILABLE_ROLES.map((r) => r.defaultUnit),
+                        ...(formData.unitKerja ? [formData.unitKerja] : []),
+                      ])
+                    ).map((tim) => (
                       <option key={tim} value={tim}>
                         {tim}
                       </option>

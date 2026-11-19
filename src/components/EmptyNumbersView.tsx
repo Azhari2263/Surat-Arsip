@@ -6,8 +6,8 @@ import { formatTanggalIndo, formatTanggalWaktuIndo } from '../utils/storage';
 
 interface EmptyNumbersViewProps {
   emptyList: SuratKeluar[];
-  onClaim: (item: SuratKeluar) => void;
-  onNavigateToForm: () => void;
+  onClaim?: (item: SuratKeluar) => void;
+  onNavigateToForm?: () => void;
 }
 
 export const EmptyNumbersView: React.FC<EmptyNumbersViewProps> = ({
@@ -45,13 +45,15 @@ export const EmptyNumbersView: React.FC<EmptyNumbersViewProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={onNavigateToForm}
-          className="px-4 py-2 text-xs font-bold rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer whitespace-nowrap self-stretch md:self-auto justify-center"
-        >
-          <span>Buat Permintaan Baru</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        {onNavigateToForm && (
+          <button
+            onClick={onNavigateToForm}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer whitespace-nowrap self-stretch md:self-auto justify-center"
+          >
+            <span>Buat Permintaan Baru</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Month Filter Bar */}
@@ -106,12 +108,14 @@ export const EmptyNumbersView: React.FC<EmptyNumbersViewProps> = ({
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             Semua nomor surat telah terisi lengkap. Anda dapat mengajukan nomor baru secara langsung melalui Form Permintaan.
           </p>
-          <button
-            onClick={onNavigateToForm}
-            className="mt-4 px-4 py-2 rounded-xl bg-[#0f4c82] text-white text-xs font-bold hover:bg-[#1a6bb5] cursor-pointer"
-          >
-            Buka Form Permintaan Baru
-          </button>
+          {onNavigateToForm && (
+            <button
+              onClick={onNavigateToForm}
+              className="mt-4 px-4 py-2 rounded-xl bg-[#0f4c82] text-white text-xs font-bold hover:bg-[#1a6bb5] cursor-pointer"
+            >
+              Buka Form Permintaan Baru
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -154,13 +158,19 @@ export const EmptyNumbersView: React.FC<EmptyNumbersViewProps> = ({
               </div>
 
               <div className="pt-3 border-t border-slate-100">
-                <button
-                  onClick={() => onClaim(item)}
-                  className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Klaim & Isi Nomor Ini Sekarang</span>
-                </button>
+                {onClaim ? (
+                  <button
+                    onClick={() => onClaim(item)}
+                    className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Klaim & Isi Nomor Ini Sekarang</span>
+                  </button>
+                ) : (
+                  <div className="w-full py-2 px-3 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold text-center">
+                    Mode Hanya Baca (Viewer)
+                  </div>
+                )}
               </div>
             </div>
           ))}

@@ -40,10 +40,17 @@ import {
   triggerDirectDownload,
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import {
+  isNaskahAssignedToVerifikator,
+  isNaskahOwnedByKonseptor,
+  VerifierMappingMap,
+} from '../utils/naskahStorage';
 
 export interface NaskahTimelineModalProps {
   naskah: NaskahDinas;
   currentUser: UserProfile;
+  rootFolderId?: string;
+  pemetaanVerifikator?: VerifierMappingMap;
   onClose: () => void;
   onVerifikasiKeputusan?: (
     naskahId: string,
@@ -61,6 +68,8 @@ export interface NaskahTimelineModalProps {
 export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
   naskah,
   currentUser,
+  rootFolderId,
+  pemetaanVerifikator,
   onClose,
   onVerifikasiKeputusan,
   onTerbitkanNomorSurat,
@@ -92,33 +101,42 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
 
   // Verifikator yang ditunjuk untuk naskah ini
   const isAssignedVerifier =
-    currentUser.role === naskah.roleVerifikatorDitunjuk ||
-    currentUser.nama.toLowerCase() === naskah.verifikatorDitunjuk.toLowerCase();
+    currentUser.role.startsWith('VERIFIKATOR_') &&
+    isNaskahAssignedToVerifikator(naskah, currentUser, pemetaanVerifikator);
 
   // Kewenangan penerbitan nomor: Admin dan Verifikator yang bertugas
   const canIssueNumber =
     (currentUser.role === 'ADMIN' || isAssignedVerifier) && !!onTerbitkanNomorSurat;
 
-  const handleCopyNomorSurat = (nomorSurat: string) => {
+  const handleCopyNomorSurat = async (nomorSurat: string) => {
     if (!nomorSurat) return;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(nomorSurat);
-    }
-    setCopiedNomor(true);
-    setTimeout(() => setCopiedNomor(false), 2500);
-    if (onToast) {
-      onToast('Nomor surat berhasil disalin');
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(nomorSurat);
+        setCopiedNomor(true);
+        setTimeout(() => setCopiedNomor(false), 2500);
+        if (onToast) {
+          onToast('Nomor surat berhasil disalin');
+        }
+      } else if (onToast) {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      if (onToast) {
+        onToast('⚠ Gagal menyalin nomor surat ke clipboard');
+      }
     }
   };
 
   const isEligibleToVerify = (item: NaskahDinas): boolean => {
     if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') return true;
-    return item.roleVerifikatorDitunjuk === currentUser.role;
+    if (currentUser.role.startsWith('VERIFIKATOR_')) {
+      return isNaskahAssignedToVerifikator(item, currentUser, pemetaanVerifikator);
+    }
+    return false;
   };
 
-  const isKonseptor =
-    currentUser.role === 'KONSEPTOR' ||
-    naskah.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase();
+  const isKonseptor = isNaskahOwnedByKonseptor(naskah, currentUser);
 
   const toggleCheck = (field: keyof ChecklistVerifikasi) => {
     setChecklist((prev) => ({
@@ -632,7 +650,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                         driveUrl: finalDoc.driveUrl,
                       }
                     : null;
-                  const access = resolveDirectFileAccess(finalInput);
+                  const access = resolveDirectFileAccess(finalInput, rootFolderId);
                   if (!access.hasAnyAccess || !finalInput) return null;
                   return (
                     <>
@@ -647,7 +665,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          const res = triggerDirectDownload(finalInput);
+                          const res = triggerDirectDownload(finalInput, rootFolderId);
                           if (res.ok) onToast?.(`✔ Mengunduh ${finalInput.name}`);
                           else onToast?.(`⚠ ${res.reason || 'Berkas belum tersedia.'}`);
                         }}
@@ -722,7 +740,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                         driveFileId: naskah.driveDraftFileId,
                         driveUrl: naskah.driveDraftUrl,
                       };
-                      const access = resolveDirectFileAccess(draftInput);
+                      const access = resolveDirectFileAccess(draftInput, rootFolderId);
                       if (!access.hasAnyAccess) return null;
                       return (
                         <div className="flex items-center gap-2">
@@ -737,7 +755,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                           <button
                             type="button"
                             onClick={() => {
-                              const res = triggerDirectDownload(draftInput);
+                              const res = triggerDirectDownload(draftInput, rootFolderId);
                               if (res.ok) onToast?.(`✔ Mengunduh ${draftInput.name}`);
                               else onToast?.(`⚠ ${res.reason || 'Berkas belum tersedia.'}`);
                             }}
@@ -1043,7 +1061,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                             driveFileId: doc.driveFileId,
                             driveUrl: doc.driveUrl,
                           };
-                          const access = resolveDirectFileAccess(finalInput);
+                          const access = resolveDirectFileAccess(finalInput, rootFolderId);
                           if (!access.hasAnyAccess) return null;
                           return (
                             <div className="flex items-center gap-2">
@@ -1058,7 +1076,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const res = triggerDirectDownload(finalInput);
+                                  const res = triggerDirectDownload(finalInput, rootFolderId);
                                   if (res.ok) onToast?.(`✔ Mengunduh ${finalInput.name}`);
                                   else onToast?.(`⚠ ${res.reason || 'Berkas belum tersedia.'}`);
                                 }}
@@ -1255,6 +1273,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
       )}
       <FilePreviewModal
         file={previewFile}
+        rootFolderId={rootFolderId}
         onClose={() => setPreviewFile(null)}
         onToast={onToast}
       />

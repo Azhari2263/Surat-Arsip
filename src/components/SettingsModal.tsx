@@ -241,7 +241,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const link = document.createElement('a');
     link.href = url;
     link.download = `backup_surat_bps_kalbar_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
     onToast('✔ Backup data sistem berhasil diunduh');
   };
 
@@ -267,6 +270,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const [confirmReset, setConfirmReset] = useState(false);

@@ -19,6 +19,7 @@ import { GOOGLE_APPS_SCRIPT_CODE, setupDatabaseSpreadsheet, fetchSpreadsheetData
 
 interface SetupDatabaseModalProps {
   config: AppConfig;
+  currentUser?: UserProfile | null;
   onClose: () => void;
   onSyncComplete?: (suratList: SuratKeluar[], naskahList: NaskahDinas[], userList?: UserProfile[]) => void;
   onToast: (msg: string) => void;
@@ -26,6 +27,7 @@ interface SetupDatabaseModalProps {
 
 export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
   config,
+  currentUser,
   onClose,
   onSyncComplete,
   onToast,
@@ -67,7 +69,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
     setIsSyncing(true);
     setStatusMessage({ type: 'info', text: 'Mengambil data terbaru dari Google Spreadsheet...' });
     try {
-      const res = await fetchSpreadsheetData(config);
+      const res = await fetchSpreadsheetData(config, currentUser);
       if (res.success && res.suratList && res.naskahList) {
         setStatusMessage({
           type: 'success',
@@ -93,11 +95,19 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
     }
   };
 
-  const copyScriptCode = () => {
-    navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
-    setCopiedCode(true);
-    onToast('✔ Kode Google Apps Script telah disalin ke clipboard');
-    setTimeout(() => setCopiedCode(false), 3000);
+  const copyScriptCode = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
+        setCopiedCode(true);
+        onToast('✔ Kode Google Apps Script telah disalin ke clipboard');
+        setTimeout(() => setCopiedCode(false), 3000);
+      } else {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin kode script ke clipboard');
+    }
   };
 
   const spreadsheetUrl = `https://docs.google.com/spreadsheets/d/${config.spreadsheetId}/edit`;

@@ -120,15 +120,17 @@ export const RoleSwitcher: React.FC<RoleSwitcherProps> = ({
 
             {/* Profile Detail Fields (Read-Only) */}
             <div className="py-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-3 text-slate-600 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
-                <span className="flex items-center gap-1.5 text-slate-500 text-[11px] shrink-0">
-                  <CreditCard className="w-3.5 h-3.5 text-[#0f4c82]" />
-                  <span>NIP</span>
-                </span>
-                <span className="font-mono-tabular font-semibold text-slate-800 text-[11px] text-right break-all">
-                  {currentUser.nip || '-'}
-                </span>
-              </div>
+              {currentUser.role !== 'KONSEPTOR' && (
+                <div className="flex items-center justify-between gap-3 text-slate-600 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                  <span className="flex items-center gap-1.5 text-slate-500 text-[11px] shrink-0">
+                    <CreditCard className="w-3.5 h-3.5 text-[#0f4c82]" />
+                    <span>NIP</span>
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-slate-800 text-[11px] text-right break-all">
+                    {currentUser.nip || '-'}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-start justify-between gap-3 text-slate-600 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
                 <span className="flex items-center gap-1.5 text-slate-500 text-[11px] shrink-0 pt-0.5">

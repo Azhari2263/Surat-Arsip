@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   Filter,
@@ -25,11 +25,12 @@ import {
   triggerDirectDownload,
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import { PaginationControls, paginateItems } from './PaginationControls';
 
 interface RegisterTableProps {
   suratList: SuratKeluar[];
   config?: AppConfig;
-  onClaimKosong: (item: SuratKeluar) => void;
+  onClaimKosong?: (item: SuratKeluar) => void;
   onUpdateSurat?: (updated: SuratKeluar) => void;
   onDeleteSurat?: (item: SuratKeluar) => void;
   onToast: (msg: string) => void;
@@ -49,6 +50,8 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
   const [filterBulan, setFilterBulan] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [sortAsc, setSortAsc] = useState<boolean>(false); // default newest (descending)
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   
   // Modals state
   const [selectedDetail, setSelectedDetail] = useState<SuratKeluar | null>(null);
@@ -107,6 +110,15 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
       });
   }, [suratList, searchQuery, filterKode, filterTim, filterBulan, filterStatus, sortAsc]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterKode, filterTim, filterBulan, filterStatus, sortAsc, pageSize]);
+
+  const { pagedItems: paginatedSurat, safePage } = useMemo(
+    () => paginateItems(filteredData, currentPage, pageSize),
+    [filteredData, currentPage, pageSize]
+  );
+
   const exportCSV = () => {
     const headers = [
       'Nomor Surat Lengkap',
@@ -147,13 +159,22 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
     onToast('✔ Arsip berhasil diekspor ke format CSV!');
   };
 
-  const copyRow = (item: SuratKeluar) => {
+  const copyRow = async (item: SuratKeluar) => {
     const text = `${item.nomorSuratLengkap} | ${item.perihal || '(Kosong)'} | Tujuan: ${item.tujuan || '-'} | Pemohon: ${item.namaPegawai || '-'}`;
-    navigator.clipboard.writeText(text);
-    onToast(`✔ Informasi surat #${item.nomorUrut} telah disalin`);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        onToast(`✔ Informasi surat #${item.nomorUrut} telah disalin`);
+      } else {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin informasi ke clipboard');
+    }
   };
 
   const handleOpenEdit = (item: SuratKeluar) => {
@@ -334,7 +355,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredData.map((row, idx) => {
+                paginatedSurat.map((row, idx) => {
                   const isKosong = row.status === 'KOSONG';
                   return (
                     <tr
@@ -405,13 +426,17 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                       <td className="py-3 px-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           {isKosong ? (
-                            <button
-                              onClick={() => onClaimKosong(row)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#1a7a4a] hover:bg-[#15633c] text-white transition-colors cursor-pointer"
-                              title="Gunakan & Isi Nomor Kosong Ini"
-                            >
-                              Isi Nomor
-                            </button>
+                            onClaimKosong ? (
+                              <button
+                                onClick={() => onClaimKosong(row)}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#1a7a4a] hover:bg-[#15633c] text-white transition-colors cursor-pointer"
+                                title="Gunakan & Isi Nomor Kosong Ini"
+                              >
+                                Isi Nomor
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 italic">Hanya Baca</span>
+                            )
                           ) : (
                             <>
                               <button
@@ -458,16 +483,15 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
           </table>
         </div>
 
-        {/* Table Footer info */}
-        <div className="p-3.5 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-          <div>
-            Menampilkan <span className="font-semibold text-slate-800 font-mono tabular-nums">{filteredData.length}</span> dari{' '}
-            <span className="font-semibold text-slate-800 font-mono tabular-nums">{suratList.length}</span> total surat
-          </div>
-          <div className="text-[11px] text-slate-400">
-            Sheet: Keluar26 · Unit 6100
-          </div>
-        </div>
+        {/* Table Footer & Pagination */}
+        <PaginationControls
+          totalItems={filteredData.length}
+          currentPage={safePage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+          itemLabel={`surat (total seluruh register: ${suratList.length})`}
+        />
       </div>
 
       {/* Modal Detail Row */}
@@ -699,7 +723,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:border-[#0f4c82] bg-white outline-none"
                   >
                     <option value="">Pilih Tim Kerja</option>
-                    {TIM_KERJA_OPTIONS.map((tim) => (
+                    {timKerjaFilterOptions.map((tim) => (
                       <option key={tim} value={tim}>
                         {tim}
                       </option>

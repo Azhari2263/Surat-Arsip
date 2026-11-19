@@ -24,13 +24,19 @@ import {
   UserCheck,
   ChevronDown,
 } from 'lucide-react';
-import { NaskahDinas, StatusNaskah, UserProfile } from '../types';
+import { AppConfig, NaskahDinas, StatusNaskah, UserProfile } from '../types';
 import { NaskahTimelineModal } from './NaskahTimelineModal';
 import { formatTanggalIndo } from '../utils/storage';
+import {
+  filterNaskahForUser,
+  isNaskahAssignedToVerifikator,
+  isNaskahOwnedByKonseptor,
+} from '../utils/naskahStorage';
 
 interface NaskahDashboardProps {
   naskahList: NaskahDinas[];
   currentUser: UserProfile;
+  config?: AppConfig;
   onNavigateTab: (tab: 'dashboard' | 'pengajuan' | 'verifikasi' | 'arsip' | 'pedoman' | 'penomoran' | 'pengguna') => void;
   onSelectNaskahDetail: (naskah: NaskahDinas) => void;
   onOpenSettings?: () => void;
@@ -40,6 +46,7 @@ interface NaskahDashboardProps {
 export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
   naskahList,
   currentUser,
+  config,
   onNavigateTab,
   onSelectNaskahDetail,
   onOpenSettings,
@@ -48,23 +55,28 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
   const [selectedTimelineNaskah, setSelectedTimelineNaskah] = useState<NaskahDinas | null>(null);
   const [isAlurOpen, setIsAlurOpen] = useState(false);
 
-  const countDiajukan = naskahList.filter(
+  const scopedNaskahList = filterNaskahForUser(
+    naskahList,
+    currentUser,
+    config?.pemetaanVerifikator
+  );
+
+  const countDiajukan = scopedNaskahList.filter(
     (n) => n.status === 'MENUNGGU_VERIFIKASI' || n.status === 'DRAF_DIAJUKAN' || n.status === 'SEDANG_DIPERIKSA'
   ).length;
-  const countPerbaikan = naskahList.filter((n) => n.status === 'PERLU_PERBAIKAN').length;
-  const countTerverifikasi = naskahList.filter(
+  const countPerbaikan = scopedNaskahList.filter((n) => n.status === 'PERLU_PERBAIKAN').length;
+  const countTerverifikasi = scopedNaskahList.filter(
     (n) => n.status === 'MENUNGGU_PENOMORAN' || n.status === 'NOMOR_DITERBITKAN' || n.status === 'TERVERIFIKASI'
   ).length;
-  const countFinal = naskahList.filter((n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN').length;
-  const countTotal = naskahList.length;
+  const countFinal = scopedNaskahList.filter((n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN').length;
+  const countTotal = scopedNaskahList.length;
 
   // Pending for current user role
-  const pendingForCurrentUser = naskahList.filter((n) => {
+  const pendingForCurrentUser = scopedNaskahList.filter((n) => {
     if (currentUser.role === 'KONSEPTOR') {
       return (
         (n.status === 'PERLU_PERBAIKAN' || n.status === 'NOMOR_DITERBITKAN' || n.status === 'MENUNGGU_DOKUMEN_FINAL') &&
-        (n.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase() ||
-          n.unitKerja.toLowerCase() === currentUser.unitKerja.toLowerCase())
+        isNaskahOwnedByKonseptor(n, currentUser)
       );
     }
     if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') {
@@ -75,20 +87,17 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
         n.status === 'TERVERIFIKASI'
       );
     }
-    // Specific verifier
-    return (
-      n.roleVerifikatorDitunjuk === currentUser.role &&
-      (n.status === 'MENUNGGU_VERIFIKASI' || n.status === 'DRAF_DIAJUKAN')
-    );
+    if (currentUser.role.startsWith('VERIFIKATOR_')) {
+      return (
+        isNaskahAssignedToVerifikator(n, currentUser, config?.pemetaanVerifikator) &&
+        (n.status === 'MENUNGGU_VERIFIKASI' || n.status === 'DRAF_DIAJUKAN')
+      );
+    }
+    return false;
   });
 
-  // Konseptor submissions
-  const mySubmissions = naskahList.filter(
-    (n) =>
-      currentUser.role === 'ADMIN' ||
-      n.namaKonseptor.toLowerCase() === currentUser.nama.toLowerCase() ||
-      n.unitKerja.toLowerCase() === currentUser.unitKerja.toLowerCase()
-  );
+  // Konseptor / scoped submissions
+  const mySubmissions = scopedNaskahList;
 
   const handleMetricClick = (preferredTab: 'pengajuan' | 'verifikasi' | 'arsip' | 'penomoran') => {
     if (currentUser.allowedTabs.includes(preferredTab)) {
@@ -352,8 +361,14 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
               {mySubmissions.slice(0, 4).map((item) => {
                 const isNeedRevision = item.status === 'PERLU_PERBAIKAN';
-                const isVerified = item.status === 'TERVERIFIKASI';
-                const isArchived = item.status === 'FINAL_DIARSIPKAN';
+                const isRejected = item.status === 'DITOLAK';
+                const isVerified =
+                  item.status === 'TERVERIFIKASI' ||
+                  item.status === 'MENUNGGU_PENOMORAN' ||
+                  item.status === 'NOMOR_DITERBITKAN' ||
+                  item.status === 'MENUNGGU_DOKUMEN_FINAL';
+                const isArchived =
+                  item.status === 'FINAL_DIARSIPKAN' || item.status === 'SELESAI_ARSIP';
 
                 return (
                   <div
@@ -370,6 +385,8 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             isArchived
                               ? 'bg-teal-100 text-teal-800 border border-teal-200'
+                              : isRejected
+                              ? 'bg-red-100 text-red-800'
                               : isVerified
                               ? 'bg-emerald-100 text-emerald-800'
                               : isNeedRevision
@@ -379,6 +396,8 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
                         >
                           {isArchived
                             ? '✔ Diarsipkan'
+                            : isRejected
+                            ? '✕ Ditolak'
                             : isVerified
                             ? '✔ Disetujui'
                             : isNeedRevision
@@ -546,23 +565,20 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
         </div>
 
         <div className="divide-y divide-slate-100">
-          {naskahList.length === 0 ? (
+          {scopedNaskahList.length === 0 ? (
             <div className="p-8 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#0f4c82] flex items-center justify-center mx-auto border border-blue-100">
                 <FileText className="w-6 h-6 opacity-60" />
               </div>
               <div className="max-w-md mx-auto">
-                <h4 className="text-sm font-bold text-slate-800">Database Naskah Dinas Masih Kosong</h4>
+                <h4 className="text-sm font-bold text-slate-800">Belum Ada Data Pengajuan untuk Akun Ini</h4>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Data naskah dinas bersumber langsung dari Google Spreadsheet sheet NaskahDinas.
+                  Data naskah dinas bersumber langsung dari Google Spreadsheet sheet NaskahDinas sesuai hak akses akun Anda.
                 </p>
               </div>
             </div>
           ) : (
-            naskahList.slice(0, 5).map((item) => {
-              const isNeedRevision = item.status === 'PERLU_PERBAIKAN';
-              const isVerified = item.status === 'TERVERIFIKASI';
-              const isArchived = item.status === 'FINAL_DIARSIPKAN';
+            scopedNaskahList.slice(0, 5).map((item) => {
 
               return (
                 <div
@@ -644,6 +660,8 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
         <NaskahTimelineModal
           naskah={selectedTimelineNaskah}
           currentUser={currentUser}
+          rootFolderId={config?.googleDriveFolderId}
+          pemetaanVerifikator={config?.pemetaanVerifikator}
           onClose={() => setSelectedTimelineNaskah(null)}
           onOpenRevisiModal={(n) => {
             setSelectedTimelineNaskah(null);

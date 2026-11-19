@@ -11,6 +11,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { AppConfig, UserProfile } from '../types';
+import { verifyPassword } from '../utils/authSecurity';
 
 interface LoginScreenProps {
   userList: UserProfile[];
@@ -19,6 +20,8 @@ interface LoginScreenProps {
   onSyncUsers?: () => Promise<void>;
   isSyncingUsers?: boolean;
   onOpenSetupDatabase?: () => void;
+  onUpgradeUserPassword?: (user: UserProfile, plainPassword: string) => Promise<void> | void;
+  sessionExpiredMessage?: string | null;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
@@ -28,6 +31,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onSyncUsers,
   isSyncingUsers = false,
   onOpenSetupDatabase,
+  onUpgradeUserPassword,
+  sessionExpiredMessage,
 }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +40,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
-  const handleManualLogin = (e: React.FormEvent) => {
+  const handleManualLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -59,7 +64,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       const matchedUser = userList.find(
         (u) =>
           u.username.toLowerCase() === cleanInput ||
-          (u.nip && u.nip.trim() === identifier.trim())
+          (u.role !== 'KONSEPTOR' && u.nip && u.nip.trim() === identifier.trim())
       );
 
       if (!matchedUser) {
@@ -78,10 +83,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         return;
       }
 
-      if (matchedUser.password && matchedUser.password !== cleanPass) {
+      if (!matchedUser.password) {
+        setErrorMessage(
+          'Kata sandi akun ini belum dikonfigurasi pada sheet "Pengguna". Silakan hubungi Administrator Tata Usaha.'
+        );
+        setIsAuthenticating(false);
+        return;
+      }
+
+      const { valid, needsUpgrade } = await verifyPassword(cleanPass, matchedUser.password);
+      if (!valid) {
         setErrorMessage('Kata sandi yang Anda masukkan salah. Silakan periksa kembali.');
         setIsAuthenticating(false);
         return;
+      }
+
+      if (needsUpgrade && onUpgradeUserPassword) {
+        try {
+          await onUpgradeUserPassword(matchedUser, cleanPass);
+        } catch {
+          // Non-blocking fallback: session tetap lanjut meski upgrade remote tertunda
+        }
       }
 
       onLoginSuccess(matchedUser);
@@ -146,6 +168,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               Badan Pusat Statistik Provinsi Kalimantan Barat
             </p>
           </div>
+
+          {/* Session Expired Notice Banner */}
+          {sessionExpiredMessage && !errorMessage && (
+            <div className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span className="leading-snug">{sessionExpiredMessage}</span>
+            </div>
+          )}
 
           {/* Error Alert */}
           {errorMessage && (

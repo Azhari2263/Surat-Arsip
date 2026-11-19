@@ -1,6 +1,7 @@
 import { AppConfig, DokumenFinal, NaskahDinas, RiwayatPenghapusanAudit } from '../types';
 import { BULAN_LIST, DEFAULT_DRIVE_FOLDER_ID } from '../data/bpsClassifications';
 import { normalizeAppsScriptUrl } from './apiSync';
+import { buildReferensiDriveFileName } from './referensiStorage';
 
 export interface DriveFolderHierarchy {
   rootFolderId: string;
@@ -709,3 +710,342 @@ export async function deleteDriveFilesSync(
     auditRecord,
   };
 }
+
+export type ReferensiDriveCategory = 'template' | 'hukum';
+
+export function getReferensiDriveFolderName(category: ReferensiDriveCategory): string {
+  return category === 'template' ? 'Template' : 'Pedoman & Peraturan';
+}
+
+export function resolveReferensiMimeType(fileName?: string, providedType?: string): string {
+  const cleanProvided = String(providedType || '').trim();
+  if (cleanProvided && cleanProvided !== 'application/octet-stream') {
+    return cleanProvided;
+  }
+  const lower = String(fileName || '').trim().toLowerCase();
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.docx')) {
+    return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  }
+  if (lower.endsWith('.doc')) return 'application/msword';
+  return cleanProvided || 'application/octet-stream';
+}
+
+function formatReferensiDriveError(rawError?: string, fallbackMsg?: string): string {
+  const msg = String(rawError || '').trim();
+  if (msg.includes('Aksi tidak dikenal')) {
+    return `${msg}. Deployment Web App Google Apps Script masih versi lama — salin kode terbaru dari menu Setup Database > Kode Apps Script Backend ke script.google.com lalu pilih Deploy > Manage deployments > Edit > New version.`;
+  }
+  return msg || fallbackMsg || 'Terjadi kesalahan saat berkomunikasi dengan Google Apps Script.';
+}
+
+export interface ReferensiDriveResult {
+  success: boolean;
+  fileId?: string;
+  fileUrl?: string;
+  downloadUrl?: string;
+  folderId?: string;
+  folderUrl?: string;
+  folderName?: string;
+  folderPath?: string;
+  fileName?: string;
+  mimeType?: string;
+  size?: number;
+  error?: string;
+}
+
+/**
+ * Mengunggah atau mengganti file Referensi & Pedoman ke folder Google Drive:
+ * - category 'template' -> Folder Induk / Template
+ * - category 'hukum' -> Folder Induk / Pedoman & Peraturan
+ * Upload file terbaru dilakukan terlebih dahulu sebelum menghapus file lama agar file aman jika upload gagal.
+ */
+export async function uploadReferensiFileToDriveSync(
+  category: ReferensiDriveCategory,
+  judul: string,
+  fileData: { name: string; size: number; type: string; dataUrl: string },
+  config: AppConfig,
+  previousFileId?: string,
+  actor?: { nama: string; role: string }
+): Promise<ReferensiDriveResult> {
+  const rootFolderId = (config.googleDriveFolderId || DEFAULT_DRIVE_FOLDER_ID).trim();
+  const targetFolderName = getReferensiDriveFolderName(category);
+  const fallbackExt = category === 'template' ? 'docx' : 'pdf';
+  const targetFileName = buildReferensiDriveFileName(judul, fileData.name, fallbackExt);
+  const resolvedMimeType = resolveReferensiMimeType(targetFileName, fileData.type);
+  const fullPath = `Drive BPS Kalbar (${rootFolderId}) > ${targetFolderName}`;
+
+  const cleanScriptUrl = normalizeAppsScriptUrl(config.appsScriptUrl);
+  if (!cleanScriptUrl) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: targetFileName,
+      error: 'URL Google Apps Script belum dikonfigurasi.',
+    };
+  }
+
+  if (!fileData.dataUrl || !fileData.dataUrl.includes('base64,')) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: targetFileName,
+      error: 'Konten file base64 tidak valid atau kosong.',
+    };
+  }
+
+  try {
+    const validPrevId = extractDriveFileId(previousFileId, rootFolderId) || undefined;
+    const response = await fetch(cleanScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'uploadReferensiToDrive',
+        spreadsheetId: config.spreadsheetId,
+        rootFolderId,
+        category,
+        folderName: targetFolderName,
+        judul,
+        fileName: targetFileName,
+        mimeType: resolvedMimeType,
+        fileDataUrl: fileData.dataUrl,
+        previousFileId: validPrevId,
+        actor: actor?.nama || 'Administrator',
+        actorRole: actor?.role || 'ADMIN',
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+
+    const text = await response.text();
+    let data: any;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        folderName: targetFolderName,
+        folderPath: fullPath,
+        fileName: targetFileName,
+        error: 'Respon Google Apps Script tidak valid (pastikan Web App versi terbaru sudah di-deploy dengan akses "Anyone").',
+      };
+    }
+
+    const validFileId = extractDriveFileId(data?.fileId || data?.fileUrl, rootFolderId);
+    if (data && data.success && validFileId) {
+      return {
+        success: true,
+        fileId: validFileId,
+        fileUrl: getDriveFileUrl(validFileId, rootFolderId),
+        downloadUrl: getDriveDownloadUrl(validFileId, rootFolderId),
+        folderId: data.folderId,
+        folderUrl: data.folderUrl || getDriveFolderUrl(data.folderId),
+        folderName: data.folderName || targetFolderName,
+        folderPath: `${fullPath} > ${data.fileName || targetFileName}`,
+        fileName: data.fileName || targetFileName,
+        mimeType: data.mimeType || resolvedMimeType,
+        size: typeof data.size === 'number' ? data.size : fileData.size,
+      };
+    }
+
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: targetFileName,
+      error: formatReferensiDriveError(
+        data?.error,
+        'Google Apps Script tidak mengembalikan File ID yang valid.'
+      ),
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: targetFileName,
+      error: err?.message || 'Gagal mengunggah file ke Google Drive.',
+    };
+  }
+}
+
+/**
+ * Menyesuaikan nama file Google Drive ketika Admin mengubah judul tanpa mengganti file fisik
+ */
+export async function renameReferensiFileInDriveSync(
+  category: ReferensiDriveCategory,
+  fileId: string,
+  newJudul: string,
+  currentFileName: string | undefined,
+  config: AppConfig
+): Promise<ReferensiDriveResult> {
+  const rootFolderId = (config.googleDriveFolderId || DEFAULT_DRIVE_FOLDER_ID).trim();
+  const targetFolderName = getReferensiDriveFolderName(category);
+  const fallbackExt = category === 'template' ? 'docx' : 'pdf';
+  const newFileName = buildReferensiDriveFileName(newJudul, currentFileName, fallbackExt);
+  const fullPath = `Drive BPS Kalbar (${rootFolderId}) > ${targetFolderName}`;
+
+  const validFileId = extractDriveFileId(fileId, rootFolderId);
+  if (!validFileId) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: newFileName,
+      error: 'ID file Google Drive tidak valid.',
+    };
+  }
+
+  const cleanScriptUrl = normalizeAppsScriptUrl(config.appsScriptUrl);
+  if (!cleanScriptUrl) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: newFileName,
+      error: 'URL Google Apps Script belum dikonfigurasi.',
+    };
+  }
+
+  try {
+    const response = await fetch(cleanScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'renameReferensiDriveFile',
+        spreadsheetId: config.spreadsheetId,
+        rootFolderId,
+        category,
+        folderName: targetFolderName,
+        fileId: validFileId,
+        newFileName,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+
+    const text = await response.text();
+    let data: any;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        folderName: targetFolderName,
+        folderPath: fullPath,
+        fileName: newFileName,
+        error: 'Respon Google Apps Script tidak valid saat mengubah nama file di Drive.',
+      };
+    }
+
+    if (data && data.success) {
+      return {
+        success: true,
+        fileId: validFileId,
+        fileUrl: getDriveFileUrl(validFileId, rootFolderId),
+        downloadUrl: getDriveDownloadUrl(validFileId, rootFolderId),
+        folderName: targetFolderName,
+        folderPath: `${fullPath} > ${data.fileName || newFileName}`,
+        fileName: data.fileName || newFileName,
+      };
+    }
+
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: newFileName,
+      error: formatReferensiDriveError(
+        data?.error,
+        'Gagal mengganti nama file di Google Drive.'
+      ),
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      folderName: targetFolderName,
+      folderPath: fullPath,
+      fileName: newFileName,
+      error: err?.message || 'Gagal menghubungi Google Apps Script untuk rename file.',
+    };
+  }
+}
+
+/**
+ * Menghapus file Referensi & Pedoman yang terkait dari folder Template / Pedoman & Peraturan di Google Drive
+ */
+export async function deleteReferensiFileFromDriveSync(
+  category: ReferensiDriveCategory,
+  fileId: string,
+  judul: string,
+  config: AppConfig,
+  actor?: { nama: string; role: string }
+): Promise<{ success: boolean; deleted?: boolean; error?: string }> {
+  const rootFolderId = (config.googleDriveFolderId || DEFAULT_DRIVE_FOLDER_ID).trim();
+  const validFileId = extractDriveFileId(fileId, rootFolderId);
+  if (!validFileId) {
+    return { success: true, deleted: false };
+  }
+
+  const cleanScriptUrl = normalizeAppsScriptUrl(config.appsScriptUrl);
+  if (!cleanScriptUrl) {
+    return { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
+  }
+
+  const targetFolderName = getReferensiDriveFolderName(category);
+  try {
+    const response = await fetch(cleanScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'deleteReferensiDriveFile',
+        spreadsheetId: config.spreadsheetId,
+        rootFolderId,
+        category,
+        folderName: targetFolderName,
+        fileId: validFileId,
+        judul,
+        actor: actor?.nama || 'Administrator',
+        actorRole: actor?.role || 'ADMIN',
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+
+    const text = await response.text();
+    let data: any;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        error: 'Respon Google Apps Script tidak valid saat menghapus file di Drive.',
+      };
+    }
+
+    if (data && data.success) {
+      return { success: true, deleted: Boolean(data.deleted) };
+    }
+    return {
+      success: false,
+      error: formatReferensiDriveError(
+        data?.error,
+        'Gagal menghapus file di Google Drive.'
+      ),
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Gagal menghubungi Google Apps Script untuk menghapus file.',
+    };
+  }
+}
+

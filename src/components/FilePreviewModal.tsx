@@ -179,7 +179,6 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 {file.size && file.size > 0 ? <span>{(file.size / 1024).toFixed(1)} KB</span> : null}
                 {access.fileId && (
                   <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-sans font-semibold text-[10px]">
-                    Terhubung Google Drive (ID File Langsung)
                   </span>
                 )}
                 {!access.fileId && access.hasDataUrl && (

@@ -22,6 +22,7 @@ import { FilePreviewModal } from './FilePreviewModal';
 
 interface ResultCardProps {
   surat: SuratKeluar;
+  rootFolderId?: string;
   wasMondayPlaceholderCreated?: boolean;
   mondayPlaceholderNomor?: number;
   onReset: () => void;
@@ -31,6 +32,7 @@ interface ResultCardProps {
 
 export const ResultCard: React.FC<ResultCardProps> = ({
   surat,
+  rootFolderId,
   wasMondayPlaceholderCreated,
   mondayPlaceholderNomor,
   onReset,
@@ -47,14 +49,22 @@ export const ResultCard: React.FC<ResultCardProps> = ({
     R: 'Rahasia (Terbatas/Rahasia)',
   };
 
-  const copyNomor = () => {
-    navigator.clipboard.writeText(surat.nomorSuratLengkap);
-    setCopiedNomor(true);
-    onToast(`✔ Nomor surat ${surat.nomorSuratLengkap} disalin!`);
-    setTimeout(() => setCopiedNomor(false), 2500);
+  const copyNomor = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(surat.nomorSuratLengkap);
+        setCopiedNomor(true);
+        onToast(`✔ Nomor surat ${surat.nomorSuratLengkap} disalin!`);
+        setTimeout(() => setCopiedNomor(false), 2500);
+      } else {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin nomor surat ke clipboard');
+    }
   };
 
-  const copyFullText = () => {
+  const copyFullText = async () => {
     const formatted = `*PERMINTAAN NOMOR SURAT KELUAR BPS KALBAR*
 ────────────────────────
 *Nomor Surat:* ${surat.nomorSuratLengkap}
@@ -71,10 +81,18 @@ export const ResultCard: React.FC<ResultCardProps> = ({
 ────────────────────────
 _Arsip Internal TU Kepala BPS Provinsi Kalimantan Barat_`;
 
-    navigator.clipboard.writeText(formatted);
-    setCopiedFull(true);
-    onToast('✔ Format teks lengkap telah disalin ke clipboard!');
-    setTimeout(() => setCopiedFull(false), 2500);
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(formatted);
+        setCopiedFull(true);
+        onToast('✔ Format teks lengkap telah disalin ke clipboard!');
+        setTimeout(() => setCopiedFull(false), 2500);
+      } else {
+        onToast('⚠ Clipboard browser tidak tersedia');
+      }
+    } catch {
+      onToast('⚠ Gagal menyalin format teks ke clipboard');
+    }
   };
 
   const detailRows = [
@@ -177,7 +195,7 @@ _Arsip Internal TU Kepala BPS Provinsi Kalimantan Barat_`;
                     ({(surat.fileAttachment.size / 1024).toFixed(1)} KB)
                   </span>
                 </div>
-                {resolveDirectFileAccess(surat.fileAttachment).hasAnyAccess && (
+                {resolveDirectFileAccess(surat.fileAttachment, rootFolderId).hasAnyAccess && (
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
@@ -189,7 +207,7 @@ _Arsip Internal TU Kepala BPS Provinsi Kalimantan Barat_`;
                     <button
                       type="button"
                       onClick={() => {
-                        const res = triggerDirectDownload(surat.fileAttachment!);
+                        const res = triggerDirectDownload(surat.fileAttachment!, rootFolderId);
                         if (res.ok) onToast(`✔ Mengunduh ${surat.fileAttachment!.name}`);
                         else onToast(`⚠ ${res.reason || 'Berkas belum tersedia.'}`);
                       }}
@@ -227,6 +245,7 @@ _Arsip Internal TU Kepala BPS Provinsi Kalimantan Barat_`;
 
       <FilePreviewModal
         file={previewFile}
+        rootFolderId={rootFolderId}
         onClose={() => setPreviewFile(null)}
         onToast={onToast}
       />
