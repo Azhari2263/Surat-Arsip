@@ -43,6 +43,7 @@ import {
 import { FilePreviewModal } from './FilePreviewModal';
 import {
   isNaskahAssignedToVerifikator,
+  isNaskahNumberIssued,
   isNaskahOwnedByKonseptor,
   VerifierMappingMap,
 } from '../utils/naskahStorage';
@@ -300,10 +301,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
   const isRejected = naskah.status === 'DITOLAK';
   const isWaitingNumber =
     naskah.status === 'MENUNGGU_PENOMORAN' || (naskah.status === 'TERVERIFIKASI' && !naskah.nomorSuratDipesan);
-  const isNumberIssued =
-    naskah.status === 'NOMOR_DITERBITKAN' ||
-    naskah.status === 'MENUNGGU_DOKUMEN_FINAL' ||
-    (naskah.nomorSuratDipesan && naskah.status !== 'SELESAI_ARSIP' && naskah.status !== 'FINAL_DIARSIPKAN');
+  const isNumberIssued = isNaskahNumberIssued(naskah);
   const isFinalArchived =
     naskah.status === 'SELESAI_ARSIP' || naskah.status === 'FINAL_DIARSIPKAN';
 

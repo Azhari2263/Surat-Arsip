@@ -52,7 +52,11 @@ import {
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
 import { PaginationControls, paginateItems } from './PaginationControls';
-import { filterNaskahForUser, isNaskahOwnedByKonseptor } from '../utils/naskahStorage';
+import {
+  filterNaskahForUser,
+  isNaskahNumberIssued,
+  isNaskahOwnedByKonseptor,
+} from '../utils/naskahStorage';
 
 interface PengajuanDrafViewProps {
   currentUser: UserProfile;
@@ -261,6 +265,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     const ext = file.name.split('.').pop()?.toLowerCase();
@@ -292,6 +297,11 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
         type: file.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         dataUrl: event.target?.result as string,
       });
+    };
+    reader.onerror = () => {
+      const msg = 'Gagal membaca berkas lokal. Pastikan berkas tidak sedang dikunci/rusak lalu coba lagi.';
+      setErrors((prev) => ({ ...prev, uploadedFile: msg }));
+      if (onToast) onToast(`⚠ ${msg}`);
     };
     reader.readAsDataURL(file);
   };
@@ -584,12 +594,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                 const isWaitingNumber =
                   item.status === 'MENUNGGU_PENOMORAN' ||
                   (item.status === 'TERVERIFIKASI' && !item.nomorSuratDipesan);
-                const isNumberIssued =
-                  item.status === 'NOMOR_DITERBITKAN' ||
-                  item.status === 'MENUNGGU_DOKUMEN_FINAL' ||
-                  (item.nomorSuratDipesan &&
-                    item.status !== 'SELESAI_ARSIP' &&
-                    item.status !== 'FINAL_DIARSIPKAN');
+                const isNumberIssued = isNaskahNumberIssued(item);
                 const isArchived =
                   item.status === 'SELESAI_ARSIP' || item.status === 'FINAL_DIARSIPKAN';
 
@@ -1262,14 +1267,21 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                         onChange={(e) => setAdminSelectedUnitKerja(e.target.value)}
                         className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-xs sm:text-sm focus:border-[#0f4c82] outline-none"
                       >
-                        {(config?.daftarTimKerja && config.daftarTimKerja.length > 0
-                          ? config.daftarTimKerja
-                          : DAFTAR_TIM_KERJA
-                        ).map((tim) => (
-                          <option key={tim} value={tim}>
-                            {tim}
-                          </option>
-                        ))}
+                        {(() => {
+                          const baseList =
+                            config?.daftarTimKerja && config.daftarTimKerja.length > 0
+                              ? config.daftarTimKerja
+                              : DAFTAR_TIM_KERJA;
+                          const options =
+                            unitKerja && !baseList.includes(unitKerja)
+                              ? [unitKerja, ...baseList]
+                              : baseList;
+                          return options.map((tim) => (
+                            <option key={tim} value={tim}>
+                              {tim}
+                            </option>
+                          ));
+                        })()}
                       </select>
                     )}
                   </div>

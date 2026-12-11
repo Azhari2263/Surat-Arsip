@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { AppConfig, SuratKeluar, KodeSuratType } from '../types';
 import { BULAN_LIST, TIM_KERJA_OPTIONS } from '../data/bpsClassifications';
-import { formatTanggalIndo, formatTanggalWaktuIndo } from '../utils/storage';
+import { formatTanggalIndo, formatTanggalWaktuIndo, localDateInputValue, normalizeToDMY } from '../utils/storage';
 import {
   DirectFileInput,
   resolveDirectFileAccess,
@@ -156,7 +156,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Arsip_Surat_Keluar_BPS_Kalbar_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Arsip_Surat_Keluar_BPS_Kalbar_${localDateInputValue()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -193,13 +193,22 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
     e.preventDefault();
     if (!editingSurat || !onUpdateSurat) return;
 
+    const rawTanggal = editTanggal.trim();
+    const normalizedTanggal = normalizeToDMY(rawTanggal) || rawTanggal;
+    const dmyMatch = normalizedTanggal.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const derivedBulan =
+      dmyMatch && BULAN_LIST[parseInt(dmyMatch[2], 10) - 1]
+        ? BULAN_LIST[parseInt(dmyMatch[2], 10) - 1]
+        : editingSurat.bulan;
+
     const updated: SuratKeluar = {
       ...editingSurat,
       perihal: editPerihal.trim(),
       tujuan: editTujuan.trim(),
       namaPegawai: editPegawai.trim(),
       timKerja: editTim.trim(),
-      tanggalSurat: editTanggal.trim(),
+      tanggalSurat: normalizedTanggal,
+      bulan: derivedBulan,
       kodeKlasifikasi: editKlasifikasi.trim(),
       status: editStatus,
     };

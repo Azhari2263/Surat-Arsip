@@ -11,7 +11,7 @@ import {
   PengaturanItemSpreadsheet,
   RiwayatPenghapusanAudit,
 } from '../types';
-import { formatTanggalIndo, formatTanggalWaktuIndo, isValidSuratRow } from './storage';
+import { isValidSuratRow, normalizeToDMY, normalizeToDMYHMS } from './storage';
 
 export const GOOGLE_APPS_SCRIPT_CODE = `/**
  * @fileoverview Google Apps Script Backend - BPS Provinsi Kalimantan Barat
@@ -1115,7 +1115,7 @@ function recordActivityLog(data, customSs) {
         const prevUser = String(recentRows[i][3] || "");
         const prevReg = String(recentRows[i][5] || "");
         const prevKet = String(recentRows[i][7] || "");
-        const tsMatch = prevId.match(/log-(\d+)/);
+        const tsMatch = prevId.match(/log-(\\d+)/);
         const prevMs = tsMatch ? Number(tsMatch[1]) : 0;
         if (prevMs > 0 && nowMs - prevMs < 10000 && prevAkt === aktivitas && prevUser === pengguna && prevReg === nomorRegistrasi && prevKet === keterangan) {
           return { success: true, logId: prevId, deduplicated: true };
@@ -1312,7 +1312,7 @@ function getDriveArchiveFiles(rootFolderId) {
             downloadUrl: "https://drive.google.com/uc?export=download&id=" + fileId,
             mimeType: file.getMimeType(),
             size: file.getSize(),
-            tahun: pathParts.find(function(p) { return /^\d{4}$/.test(p); }) || "",
+            tahun: pathParts.find(function(p) { return /^\\d{4}$/.test(p); }) || "",
             timKerja: pathParts.length >= 2 ? pathParts[pathParts.length - 2] : "",
             bulan: pathParts.length >= 1 ? pathParts[pathParts.length - 1] : "",
             subfolder: "Arsip",
@@ -3168,15 +3168,15 @@ export async function fetchSpreadsheetData(
             .filter(isValidSuratRow)
             .map((s: SuratKeluar) => ({
               ...s,
-              tanggalSurat: s.tanggalSurat ? formatTanggalIndo(s.tanggalSurat) : s.tanggalSurat,
-              waktuInput: s.waktuInput ? formatTanggalWaktuIndo(s.waktuInput) : s.waktuInput,
+              tanggalSurat: s.tanggalSurat ? normalizeToDMY(s.tanggalSurat) : s.tanggalSurat,
+              waktuInput: s.waktuInput ? normalizeToDMYHMS(s.waktuInput) : s.waktuInput,
             }))
         : [],
       naskahList: Array.isArray(json.naskahList)
         ? json.naskahList.map((n: NaskahDinas) => ({
             ...n,
-            tanggalPengajuan: n.tanggalPengajuan ? formatTanggalIndo(n.tanggalPengajuan) : n.tanggalPengajuan,
-            waktuUpdate: n.waktuUpdate ? formatTanggalWaktuIndo(n.waktuUpdate) : n.waktuUpdate,
+            tanggalPengajuan: n.tanggalPengajuan ? normalizeToDMY(n.tanggalPengajuan) : n.tanggalPengajuan,
+            waktuUpdate: n.waktuUpdate ? normalizeToDMYHMS(n.waktuUpdate) : n.waktuUpdate,
           }))
         : [],
       nextNomorRegistrasi: json.nextNomorRegistrasi ? String(json.nextNomorRegistrasi) : undefined,

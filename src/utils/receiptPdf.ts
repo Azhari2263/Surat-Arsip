@@ -1,5 +1,5 @@
 import { AppConfig, KodeSuratType, NaskahDinas, SuratKeluar } from '../types';
-import { formatTanggalIndo, formatTanggalWaktuIndo } from './storage';
+import { formatTanggalIndo, formatTanggalWaktuIndo, normalizeToDMY } from './storage';
 import { escapeHtml } from './securityHelpers';
 
 export interface ReceiptExtraMeta {
@@ -33,11 +33,8 @@ function getSifatLabel(kode: string): string {
 
 function deriveBulanFromDate(dateStr?: string): string {
   if (!dateStr) return BULAN_INDO[new Date().getMonth()];
-  if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) {
-    const m = Number(dateStr.slice(5, 7));
-    if (m >= 1 && m <= 12) return BULAN_INDO[m - 1];
-  }
-  const dmy = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const normalized = normalizeToDMY(dateStr);
+  const dmy = normalized.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (dmy) {
     const m = Number(dmy[2]);
     if (m >= 1 && m <= 12) return BULAN_INDO[m - 1];
@@ -522,10 +519,18 @@ export function generateReceiptPdfBlob(
     [100, 116, 139]
   );
 
-  // Rakit struktur objek PDF 1.4
+  // Rakit struktur objek PDF 1.4 dengan pengkodean single-byte Latin-1 / WinAnsiEncoding
+  const encodeLatin1 = (text: string): Uint8Array => {
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      bytes[i] = code <= 0xff ? code : 0x3f;
+    }
+    return bytes;
+  };
+
   const streamContent = `${ops.join('\n')}\n`;
-  const encoder = new TextEncoder();
-  const streamByteLength = encoder.encode(streamContent).length;
+  const streamByteLength = encodeLatin1(streamContent).length;
 
   const objects: string[] = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
@@ -537,13 +542,13 @@ export function generateReceiptPdfBlob(
   ];
 
   const header = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
-  const parts: Uint8Array[] = [encoder.encode(header)];
+  const parts: Uint8Array[] = [encodeLatin1(header)];
   let offset = parts[0].length;
   const offsets: number[] = [0];
 
   for (const objStr of objects) {
     offsets.push(offset);
-    const bytes = encoder.encode(objStr);
+    const bytes = encodeLatin1(objStr);
     parts.push(bytes);
     offset += bytes.length;
   }
@@ -555,7 +560,7 @@ export function generateReceiptPdfBlob(
     xref += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
   }
   const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
-  parts.push(encoder.encode(xref + trailer));
+  parts.push(encodeLatin1(xref + trailer));
 
   const totalLen = parts.reduce((acc, p) => acc + p.length, 0);
   const merged = new Uint8Array(totalLen);

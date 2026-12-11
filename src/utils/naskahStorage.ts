@@ -34,8 +34,109 @@ export function getStoredNaskahList(): NaskahDinas[] {
   }
 }
 
+function compactNaskahForLocalStorage(list: NaskahDinas[]): NaskahDinas[] {
+  const MAX_INLINE_LEN = 4000;
+  return list.map((item) => {
+    const nextDrafFile =
+      item.drafFile?.dataUrl && item.drafFile.dataUrl.length > MAX_INLINE_LEN
+        ? { ...item.drafFile, dataUrl: undefined }
+        : item.drafFile;
+
+    const nextVersions = Array.isArray(item.riwayatVersi)
+      ? item.riwayatVersi.map((v) =>
+          v.dataUrl && v.dataUrl.length > MAX_INLINE_LEN ? { ...v, dataUrl: undefined } : v
+        )
+      : item.riwayatVersi;
+
+    const nextFinal =
+      item.dokumenFinal?.dataUrl && item.dokumenFinal.dataUrl.length > MAX_INLINE_LEN
+        ? { ...item.dokumenFinal, dataUrl: undefined }
+        : item.dokumenFinal;
+
+    const nextVerif = Array.isArray(item.riwayatVerifikasi)
+      ? item.riwayatVerifikasi.map((rv) =>
+          rv.fileCatatanRevisi?.dataUrl && rv.fileCatatanRevisi.dataUrl.length > MAX_INLINE_LEN
+            ? {
+                ...rv,
+                fileCatatanRevisi: {
+                  ...rv.fileCatatanRevisi,
+                  dataUrl: undefined,
+                },
+              }
+            : rv
+        )
+      : item.riwayatVerifikasi;
+
+    return {
+      ...item,
+      drafFile: nextDrafFile,
+      riwayatVersi: nextVersions,
+      dokumenFinal: nextFinal,
+      riwayatVerifikasi: nextVerif,
+    };
+  });
+}
+
 export function saveStoredNaskahList(list: NaskahDinas[]): void {
-  localStorage.setItem(STORAGE_KEY_NASKAH, JSON.stringify(list));
+  try {
+    localStorage.setItem(STORAGE_KEY_NASKAH, JSON.stringify(list));
+  } catch {
+    // Fallback saat QuotaExceededError: simpan tanpa dataUrl base64 besar sambil menjaga state memori
+    try {
+      const compact = compactNaskahForLocalStorage(list);
+      localStorage.setItem(STORAGE_KEY_NASKAH, JSON.stringify(compact));
+    } catch {
+      // Abaikan jika kapasitas penyimpanan browser benar-benar habis
+    }
+  }
+}
+
+/**
+ * Menentukan apakah naskah berstatus aktif terarsip (mengecualikan naskah yang dibuka kembali / ditolak).
+ */
+export function isNaskahArchived(n: Pick<NaskahDinas, 'status' | 'dokumenFinal'>): boolean {
+  if (n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN') {
+    return true;
+  }
+  if (!n.dokumenFinal) {
+    return false;
+  }
+  const nonArchivedStatuses: StatusNaskah[] = [
+    'DRAFT',
+    'DRAF_DIAJUKAN',
+    'MENUNGGU_VERIFIKASI',
+    'PERLU_PERBAIKAN',
+    'DITOLAK',
+    'TERVERIFIKASI',
+    'MENUNGGU_PENOMORAN',
+    'NOMOR_DITERBITKAN',
+    'MENUNGGU_DOKUMEN_FINAL',
+  ];
+  return !nonArchivedStatuses.includes(n.status);
+}
+
+/**
+ * Menentukan apakah nomor surat sudah terbit dan berada pada fase menuju/menunggu arsip final.
+ */
+export function isNaskahNumberIssued(
+  n: Pick<NaskahDinas, 'status' | 'nomorSuratDipesan'>
+): boolean {
+  if (n.status === 'NOMOR_DITERBITKAN' || n.status === 'MENUNGGU_DOKUMEN_FINAL') {
+    return true;
+  }
+  if (!n.nomorSuratDipesan) {
+    return false;
+  }
+  const nonIssuedStatuses: StatusNaskah[] = [
+    'DRAFT',
+    'DRAF_DIAJUKAN',
+    'MENUNGGU_VERIFIKASI',
+    'PERLU_PERBAIKAN',
+    'DITOLAK',
+    'SELESAI_ARSIP',
+    'FINAL_DIARSIPKAN',
+  ];
+  return !nonIssuedStatuses.includes(n.status);
 }
 
 export function generateNextNomorRegistrasi(list: NaskahDinas[], minNextNomor?: string): string {

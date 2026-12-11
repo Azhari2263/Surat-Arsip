@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   Lock,
@@ -70,6 +70,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [previewFile, setPreviewFile] = useState<DirectFileInput | null>(null);
+  const prevUserIdRef = useRef<string | null>(null);
 
   // Today's date setup
   useEffect(() => {
@@ -88,15 +89,18 @@ export const LetterForm: React.FC<LetterFormProps> = ({
     }
   }, [preselectedKosong]);
 
-  // Sync profile if Konseptor
+  // Sync profile if user logs in / switches account
   useEffect(() => {
     if (currentUser) {
       if (currentUser.role === 'KONSEPTOR' && currentUser.unitKerja) {
         setTimKerja(currentUser.unitKerja);
       }
-      if (currentUser.nama && !namaPegawai) {
+      if (currentUser.nama && (prevUserIdRef.current !== currentUser.id || !namaPegawai)) {
         setNamaPegawai(currentUser.nama);
       }
+      prevUserIdRef.current = currentUser.id;
+    } else {
+      prevUserIdRef.current = null;
     }
   }, [currentUser]);
 
@@ -116,6 +120,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (file.size > 15 * 1024 * 1024) {
@@ -137,6 +142,12 @@ export const LetterForm: React.FC<LetterFormProps> = ({
         type: file.type,
         dataUrl: event.target?.result as string,
       });
+    };
+    reader.onerror = () => {
+      setErrors((prev) => ({
+        ...prev,
+        uploadedFile: 'Gagal membaca berkas lokal. Silakan pilih ulang file.',
+      }));
     };
     reader.readAsDataURL(file);
   };

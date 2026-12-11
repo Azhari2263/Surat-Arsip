@@ -41,7 +41,11 @@ export function getStoredConfig(): AppConfig {
 }
 
 export function saveStoredConfig(config: AppConfig): void {
-  localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+  try {
+    localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+  } catch {
+    // Abaikan jika penyimpanan lokal penuh agar tidak memicu crash UI
+  }
 }
 
 export function getStoredSuratList(): SuratKeluar[] {
@@ -61,7 +65,33 @@ export function getStoredSuratList(): SuratKeluar[] {
 }
 
 export function saveStoredSuratList(list: SuratKeluar[]): void {
-  localStorage.setItem(STORAGE_KEY_SURAT, JSON.stringify(list));
+  try {
+    localStorage.setItem(STORAGE_KEY_SURAT, JSON.stringify(list));
+  } catch {
+    // Fallback saat kuota penuh (QuotaExceededError): simpan metadata tanpa dataUrl lampiran besar
+    try {
+      const compactList = list.map((item) => {
+        if (item.fileAttachment?.dataUrl && item.fileAttachment.dataUrl.length > 4000) {
+          const { dataUrl: _omit, ...restAttachment } = item.fileAttachment;
+          return { ...item, fileAttachment: restAttachment };
+        }
+        return item;
+      });
+      localStorage.setItem(STORAGE_KEY_SURAT, JSON.stringify(compactList));
+    } catch {
+      // Tetap lanjutkan tanpa menghentikan alur state memori/sinkronisasi remote
+    }
+  }
+}
+
+/**
+ * Mengembalikan tanggal lokal dalam format YYYY-MM-DD (menghindari pergeseran hari UTC toISOString()).
+ */
+export function localDateInputValue(dateObj: Date = new Date()): string {
+  const yyyy = dateObj.getFullYear();
+  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const dd = String(dateObj.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 export function getNamaBulan(dateObj: Date): string {
@@ -88,94 +118,166 @@ const BULAN_INDONESIA = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
-export function formatTanggalIndo(dateInput?: string | Date | null): string {
-  if (!dateInput) return '-';
+interface ParsedDateParts {
+  day: number;
+  month: number; // 1..12
+  year: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  hasExplicitTime: boolean;
+}
+
+function parseFlexibleDate(dateInput?: string | Date | null): ParsedDateParts | null {
+  if (!dateInput) return null;
 
   if (typeof dateInput === 'string') {
     const trimmed = dateInput.trim();
-    if (!trimmed) return '-';
+    if (!trimmed) return null;
 
-    // Handle dd/MM/yyyy or dd-MM-yyyy
-    const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    // 1) dd/MM/yyyy atau dd-MM-yyyy (opsional HH:mm[:ss] dan WIB/WITA/WIT)
+    const dmyMatch = trimmed.match(
+      /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\s]+(\d{1,2})[:\.](\d{1,2})(?:[:\.](\d{1,2}))?(?:\s*(?:WIB|WITA|WIT))?)?$/i
+    );
     if (dmyMatch) {
       const day = parseInt(dmyMatch[1], 10);
-      const monthIdx = parseInt(dmyMatch[2], 10) - 1;
+      const month = parseInt(dmyMatch[2], 10);
       const year = parseInt(dmyMatch[3], 10);
-      if (monthIdx >= 0 && monthIdx < 12) {
-        return `${day} ${BULAN_INDONESIA[monthIdx]} ${year}`;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return {
+          day,
+          month,
+          year,
+          hours: dmyMatch[4] !== undefined ? parseInt(dmyMatch[4], 10) : 0,
+          minutes: dmyMatch[5] !== undefined ? parseInt(dmyMatch[5], 10) : 0,
+          seconds: dmyMatch[6] !== undefined ? parseInt(dmyMatch[6], 10) : 0,
+          hasExplicitTime: dmyMatch[4] !== undefined,
+        };
       }
     }
 
-    // Handle yyyy-MM-dd
-    const ymdMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-    if (ymdMatch) {
-      const year = parseInt(ymdMatch[1], 10);
-      const monthIdx = parseInt(ymdMatch[2], 10) - 1;
-      const day = parseInt(ymdMatch[3], 10);
-      if (monthIdx >= 0 && monthIdx < 12) {
-        return `${day} ${BULAN_INDONESIA[monthIdx]} ${year}`;
+    // 2) yyyy-MM-dd atau yyyy/MM/dd tanpa offset zona waktu (tanggal/waktu lokal murni)
+    const ymdLocalMatch = trimmed.match(
+      /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[\sT](\d{1,2})[:\.](\d{1,2})(?:[:\.](\d{1,2}))?(?:\s*(?:WIB|WITA|WIT))?)?$/i
+    );
+    if (ymdLocalMatch) {
+      const year = parseInt(ymdLocalMatch[1], 10);
+      const month = parseInt(ymdLocalMatch[2], 10);
+      const day = parseInt(ymdLocalMatch[3], 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return {
+          day,
+          month,
+          year,
+          hours: ymdLocalMatch[4] !== undefined ? parseInt(ymdLocalMatch[4], 10) : 0,
+          minutes: ymdLocalMatch[5] !== undefined ? parseInt(ymdLocalMatch[5], 10) : 0,
+          seconds: ymdLocalMatch[6] !== undefined ? parseInt(ymdLocalMatch[6], 10) : 0,
+          hasExplicitTime: ymdLocalMatch[4] !== undefined,
+        };
       }
+    }
+
+    // 3) Format bulan Indonesia, misal "9 Desember 2026" atau "9 Desember 2026, 08:30 WIB"
+    const indoMatch = trimmed.match(
+      /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:[,\s]+(\d{1,2})[:\.](\d{1,2})(?:[:\.](\d{1,2}))?(?:\s*(?:WIB|WITA|WIT))?)?$/i
+    );
+    if (indoMatch) {
+      const day = parseInt(indoMatch[1], 10);
+      const monthName = indoMatch[2].toLowerCase();
+      const monthIdx = BULAN_INDONESIA.findIndex((b) => b.toLowerCase() === monthName);
+      const year = parseInt(indoMatch[3], 10);
+      if (monthIdx >= 0 && day >= 1 && day <= 31) {
+        return {
+          day,
+          month: monthIdx + 1,
+          year,
+          hours: indoMatch[4] !== undefined ? parseInt(indoMatch[4], 10) : 0,
+          minutes: indoMatch[5] !== undefined ? parseInt(indoMatch[5], 10) : 0,
+          seconds: indoMatch[6] !== undefined ? parseInt(indoMatch[6], 10) : 0,
+          hasExplicitTime: indoMatch[4] !== undefined,
+        };
+      }
+    }
+
+    // Cegah string non-tanggal bebas di-parse V8 menjadi tanggal sembarang
+    if (!/^\d|^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i.test(trimmed)) {
+      return null;
     }
   }
 
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) {
+  // 4) Date object atau ISO/RFC string dengan timezone (misal 2026-12-08T17:30:00.000Z atau GAS Date.toString)
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return null;
+  const hh = d.getHours();
+  const mm = d.getMinutes();
+  const ss = d.getSeconds();
+  return {
+    day: d.getDate(),
+    month: d.getMonth() + 1,
+    year: d.getFullYear(),
+    hours: hh,
+    minutes: mm,
+    seconds: ss,
+    hasExplicitTime: hh !== 0 || mm !== 0 || ss !== 0,
+  };
+}
+
+/**
+ * Menormalkan berbagai format tanggal dari Spreadsheet/GAS/ISO menjadi dd/MM/yyyy kanonik.
+ */
+export function normalizeToDMY(dateInput?: string | Date | null): string {
+  if (!dateInput) return '';
+  const trimmed = typeof dateInput === 'string' ? dateInput.trim() : '';
+  if (typeof dateInput === 'string' && !trimmed) return '';
+
+  const p = parseFlexibleDate(dateInput);
+  if (!p) return trimmed;
+  return `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${p.year}`;
+}
+
+/**
+ * Menormalkan berbagai format tanggal-waktu menjadi "dd/MM/yyyy HH:mm:ss" (atau "dd/MM/yyyy" jika tanpa jam).
+ */
+export function normalizeToDMYHMS(dateInput?: string | Date | null): string {
+  if (!dateInput) return '';
+  const trimmed = typeof dateInput === 'string' ? dateInput.trim() : '';
+  if (typeof dateInput === 'string' && !trimmed) return '';
+
+  const p = parseFlexibleDate(dateInput);
+  if (!p) return trimmed;
+  const datePart = `${String(p.day).padStart(2, '0')}/${String(p.month).padStart(2, '0')}/${p.year}`;
+  if (!p.hasExplicitTime) return datePart;
+  return `${datePart} ${String(p.hours).padStart(2, '0')}:${String(p.minutes).padStart(2, '0')}:${String(p.seconds).padStart(2, '0')}`;
+}
+
+export function formatTanggalIndo(dateInput?: string | Date | null): string {
+  if (!dateInput) return '-';
+  if (typeof dateInput === 'string' && !dateInput.trim()) return '-';
+
+  const p = parseFlexibleDate(dateInput);
+  if (!p) {
     return String(dateInput);
   }
-
-  const day = d.getDate();
-  const month = BULAN_INDONESIA[d.getMonth()];
-  const year = d.getFullYear();
-  return `${day} ${month} ${year}`;
+  return `${p.day} ${BULAN_INDONESIA[p.month - 1]} ${p.year}`;
 }
 
 export function formatTanggalWaktuIndo(dateInput?: string | Date | null): string {
   if (!dateInput) return '-';
+  if (typeof dateInput === 'string' && !dateInput.trim()) return '-';
 
-  if (typeof dateInput === 'string') {
-    const trimmed = dateInput.trim();
-    if (!trimmed) return '-';
-
-    // Handle dd/MM/yyyy HH:mm:ss or dd/MM/yyyy, HH:mm
-    const dmyWithTimeMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})[,\s]+(\d{1,2})[:\.](\d{1,2})(?:[:\.](\d{1,2}))?/);
-    if (dmyWithTimeMatch) {
-      const day = parseInt(dmyWithTimeMatch[1], 10);
-      const monthIdx = parseInt(dmyWithTimeMatch[2], 10) - 1;
-      const year = parseInt(dmyWithTimeMatch[3], 10);
-      const hh = String(dmyWithTimeMatch[4]).padStart(2, '0');
-      const mm = String(dmyWithTimeMatch[5]).padStart(2, '0');
-      if (monthIdx >= 0 && monthIdx < 12) {
-        return `${day} ${BULAN_INDONESIA[monthIdx]} ${year}, ${hh}:${mm} WIB`;
-      }
-    }
-
-    // Handle dd/MM/yyyy without time
-    const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-    if (dmyMatch) {
-      const day = parseInt(dmyMatch[1], 10);
-      const monthIdx = parseInt(dmyMatch[2], 10) - 1;
-      const year = parseInt(dmyMatch[3], 10);
-      if (monthIdx >= 0 && monthIdx < 12) {
-        return `${day} ${BULAN_INDONESIA[monthIdx]} ${year}`;
-      }
-    }
-  }
-
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) {
+  const p = parseFlexibleDate(dateInput);
+  if (!p) {
     return String(dateInput);
   }
 
-  const day = d.getDate();
-  const month = BULAN_INDONESIA[d.getMonth()];
-  const year = d.getFullYear();
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
+  const month = BULAN_INDONESIA[p.month - 1];
+  const hours = String(p.hours).padStart(2, '0');
+  const minutes = String(p.minutes).padStart(2, '0');
 
-  if (hours !== '00' || minutes !== '00') {
-    return `${day} ${month} ${year}, ${hours}:${minutes} WIB`;
+  if (p.hasExplicitTime || p.hours !== 0 || p.minutes !== 0) {
+    return `${p.day} ${month} ${p.year}, ${hours}:${minutes} WIB`;
   }
-  return `${day} ${month} ${year}`;
+  return `${p.day} ${month} ${p.year}`;
 }
 
 export function isDuplicate(nomorUrut: number, list: SuratKeluar[]): boolean {
@@ -202,7 +304,7 @@ export function isOrangPertamaHariIni(list: SuratKeluar[], targetDate: Date = ne
 
   for (const item of list) {
     if (!item.waktuInput) continue;
-    const itemDatePart = item.waktuInput.substring(0, 10);
+    const itemDatePart = normalizeToDMY(item.waktuInput);
     if (itemDatePart === todayStr && item.status === 'LENGKAP') {
       return false; // Ada surat terisi lain hari ini
     }

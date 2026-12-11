@@ -43,6 +43,8 @@ import {
   filterNaskahForUser,
   isNaskahAssignedToVerifikator,
   isNaskahOwnedByKonseptor,
+  isNaskahArchived,
+  isNaskahNumberIssued,
 } from './utils/naskahStorage';
 import {
   getStoredUserList,
@@ -248,11 +250,32 @@ function normalizeMatchToken(val?: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+interface PendingNaskahEntry {
+  action: 'upsert' | 'delete';
+  mutatedAt: number;
+  inFlight: boolean;
+}
+
+function isPendingNaskahProtected(
+  entry: PendingNaskahEntry | undefined,
+  syncStartedAt: number,
+  nowMs: number = Date.now()
+): boolean {
+  if (!entry) return false;
+  if (entry.inFlight) {
+    return nowMs - entry.mutatedAt < 60000;
+  }
+  return syncStartedAt < entry.mutatedAt + 2000;
+}
+
 function mergeRemoteNaskahPreservingLocalFiles(
   remoteList: NaskahDinas[],
   localList: NaskahDinas[],
-  rootFolderId?: string
+  rootFolderId?: string,
+  pendingMap?: Map<string, PendingNaskahEntry>,
+  syncStartedAt: number = Date.now()
 ): NaskahDinas[] {
+  const nowMs = Date.now();
   const localById = new Map<string, NaskahDinas>();
   const localByReg = new Map<string, NaskahDinas>();
   localList.forEach((item) => {
@@ -260,8 +283,33 @@ function mergeRemoteNaskahPreservingLocalFiles(
     if (item.nomorRegistrasi) localByReg.set(item.nomorRegistrasi, item);
   });
 
-  return remoteList.map((remote) => {
+  if (pendingMap) {
+    for (const [id, entry] of pendingMap.entries()) {
+      if (!isPendingNaskahProtected(entry, syncStartedAt, nowMs)) {
+        pendingMap.delete(id);
+      }
+    }
+  }
+
+  const seenIds = new Set<string>();
+  const mergedRemote: NaskahDinas[] = [];
+
+  for (const remote of remoteList) {
+    const pendingEntry = pendingMap?.get(remote.id);
+    if (pendingEntry?.action === 'delete' && isPendingNaskahProtected(pendingEntry, syncStartedAt, nowMs)) {
+      seenIds.add(remote.id);
+      continue;
+    }
+
     const local = localById.get(remote.id) || localByReg.get(remote.nomorRegistrasi);
+    if (local) seenIds.add(local.id);
+    seenIds.add(remote.id);
+
+    if (local && pendingEntry?.action === 'upsert' && isPendingNaskahProtected(pendingEntry, syncStartedAt, nowMs)) {
+      mergedRemote.push(local);
+      continue;
+    }
+
     const validRemoteDraftId = extractDriveFileId(
       remote.driveDraftFileId || remote.driveDraftUrl,
       rootFolderId
@@ -300,14 +348,36 @@ function mergeRemoteNaskahPreservingLocalFiles(
       };
     }
 
-    return {
+    mergedRemote.push({
       ...remote,
       drafFile: mergedDrafFile,
       dokumenFinal: mergedDokumenFinal,
       driveDraftFileId: resolvedDraftId,
       driveDraftUrl: resolvedDraftId ? getDriveFileUrl(resolvedDraftId, rootFolderId) : undefined,
-    };
-  });
+    });
+  }
+
+  // Pertahankan draf lokal yang baru dibuat dan masih dalam proses unggah/sinkronisasi agar tidak hilang tertimpa polling
+  if (pendingMap && pendingMap.size > 0) {
+    const pendingAdditions: NaskahDinas[] = [];
+    for (const [id, entry] of pendingMap.entries()) {
+      if (
+        entry.action === 'upsert' &&
+        isPendingNaskahProtected(entry, syncStartedAt, nowMs) &&
+        !seenIds.has(id)
+      ) {
+        const localItem = localById.get(id);
+        if (localItem) {
+          pendingAdditions.push(localItem);
+        }
+      }
+    }
+    if (pendingAdditions.length > 0) {
+      return [...pendingAdditions, ...mergedRemote];
+    }
+  }
+
+  return mergedRemote;
 }
 
 export default function App() {
@@ -453,6 +523,28 @@ export default function App() {
   const serverNextNomorRef = useRef<string | undefined>(undefined);
   const lastReferensiMutationAtRef = useRef<number>(0);
   const lastConfigMutationAtRef = useRef<number>(0);
+  const pendingLocalNaskahRef = useRef<Map<string, PendingNaskahEntry>>(new Map());
+  const issuingNaskahIdsRef = useRef<Set<string>>(new Set());
+
+  const markLocalNaskahPending = (id: string, action: 'upsert' | 'delete', inFlight = true) => {
+    if (!id) return;
+    pendingLocalNaskahRef.current.set(id, {
+      action,
+      mutatedAt: Date.now(),
+      inFlight,
+    });
+  };
+
+  const markLocalNaskahSynced = (id: string) => {
+    if (!id) return;
+    const existing = pendingLocalNaskahRef.current.get(id);
+    if (!existing) return;
+    pendingLocalNaskahRef.current.set(id, {
+      ...existing,
+      mutatedAt: Date.now(),
+      inFlight: false,
+    });
+  };
 
   // Bootstrap URL Apps Script terbaru langsung dari Sheet Pengaturan saat aplikasi pertama kali dibuka
   useEffect(() => {
@@ -590,6 +682,9 @@ export default function App() {
 
           if (prevMap.size > 0 && !isInitial) {
             freshList.forEach((freshItem) => {
+              if (pendingLocalNaskahRef.current.has(freshItem.id)) {
+                return;
+              }
               const prevItem = prevMap.get(freshItem.id);
               if (!prevItem) {
                 addActivityNotification(
@@ -660,7 +755,9 @@ export default function App() {
             const merged = mergeRemoteNaskahPreservingLocalFiles(
               freshList,
               prev,
-              config.googleDriveFolderId
+              config.googleDriveFolderId,
+              pendingLocalNaskahRef.current,
+              syncStartedAt
             );
             const newMap = new Map<string, NaskahDinas>();
             merged.forEach((item) => newMap.set(item.id, item));
@@ -990,8 +1087,7 @@ export default function App() {
     };
 
     const enrichedList: NaskahDinas[] = visibleNaskahList.map((n) => {
-      const isArchived =
-        n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN' || Boolean(n.dokumenFinal);
+      const isArchived = isNaskahArchived(n);
       if (!isArchived) return n;
 
       const nomorCandidate = n.dokumenFinal?.nomorSuratResmi || n.nomorSuratDipesan || n.nomorRegistrasi;
@@ -1205,9 +1301,7 @@ export default function App() {
       });
     });
 
-    const archivedCount = enrichedList.filter(
-      (n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN' || Boolean(n.dokumenFinal)
-    ).length;
+    const archivedCount = enrichedList.filter((n) => isNaskahArchived(n)).length;
 
     return {
       mergedNaskahForArsipView: enrichedList,
@@ -1287,8 +1381,8 @@ export default function App() {
   // NASKAH DINAS HANDLERS
   // ══════════════════════════════════════════════════════════════════
   const syncSavedNaskahToRemote = async (payloadNaskah: NaskahDinas) => {
-    if (!config.appsScriptUrl) return;
     try {
+      if (!config.appsScriptUrl) return;
       const res = await sendAppsScriptAction('saveNaskah', payloadNaskah, config);
       const assignedNomor = res?.data?.nomorRegistrasi;
       if (res?.success && assignedNomor && assignedNomor !== payloadNaskah.nomorRegistrasi) {
@@ -1305,6 +1399,8 @@ export default function App() {
       }
     } catch {
       // Abaikan kegagalan jaringan sementara
+    } finally {
+      markLocalNaskahSynced(payloadNaskah.id);
     }
   };
 
@@ -1323,6 +1419,7 @@ export default function App() {
     const { updatedList, newNaskah } = addNaskahDinas(payloadWithCreator, naskahList, {
       minNextNomor: serverNextNomorRef.current,
     });
+    markLocalNaskahPending(newNaskah.id, 'upsert', true);
     setNaskahList(updatedList);
     showToast(`✔ Draf ${newNaskah.nomorRegistrasi} berhasil diajukan dan diteruskan ke ${newNaskah.verifikatorDitunjuk}!`);
 
@@ -1414,8 +1511,9 @@ export default function App() {
     setNaskahList(updatedList);
 
     const changedItem = updatedNaskah || updatedList.find((n) => n.id === naskahId);
-    if (changedItem && config.appsScriptUrl) {
-      sendAppsScriptAction('saveNaskah', changedItem, config).catch(() => {});
+    if (changedItem) {
+      markLocalNaskahPending(changedItem.id, 'upsert', true);
+      syncSavedNaskahToRemote(changedItem);
     }
 
     if (keputusan === 'DISETUJUI') {
@@ -1469,99 +1567,119 @@ export default function App() {
       return;
     }
 
-    if (naskah.nomorSuratDipesan && naskah.status !== 'MENUNGGU_PENOMORAN') {
-      showToast(`⚠ Naskah ini sudah memiliki nomor surat: ${naskah.nomorSuratDipesan}`);
+    if (issuingNaskahIdsRef.current.has(naskah.id)) {
+      showToast('⏳ Penerbitan nomor untuk naskah ini sedang diproses, harap tunggu...');
       return;
     }
 
-    const now = new Date();
-    const tglHariIni = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-
-    // Gunakan pilihan nomor kosong jika konseptor memilih slot nomor kosong
-    const isKosongMode = !!(naskah.nomorUrutKosongDipilih && naskah.nomorUrutKosongDipilih > 0);
-
-    const payload: SubmitSuratPayload = {
-      kodeSurat: customKodeSurat || naskah.kodeSurat || 'B',
-      kodeKlasifikasi: naskah.klasifikasiArsip || 'VS.100',
-      perihal: naskah.perihal,
-      tujuan: naskah.tujuan || 'Kepala BPS Kabupaten/Kota se-Provinsi Kalimantan Barat',
-      tanggalSurat: naskah.tanggalSurat || tglHariIni,
-      namaPegawai: naskah.namaKonseptor,
-      timKerja: naskah.unitKerja,
-      isKosongMode: isKosongMode,
-      nomorUrutKosong: isKosongMode ? naskah.nomorUrutKosongDipilih : null,
-    };
-
-    const outcome = await submitSuratWithConflictResync(payload, config, suratList, false, {
-      authUser: currentUser,
-    });
-    setSuratList(outcome.updatedSuratList);
-    saveStoredSuratList(outcome.updatedSuratList);
-
-    let latestNaskahList = naskahList;
-    if (outcome.fetchedData?.naskahList) {
-      latestNaskahList = mergeRemoteNaskahPreservingLocalFiles(
-        outcome.fetchedData.naskahList,
-        naskahList,
-        config.googleDriveFolderId
-      );
-      setNaskahList(latestNaskahList);
-      saveStoredNaskahList(latestNaskahList);
-    }
-    if (outcome.fetchedData?.arsipList) {
-      setArsipSheetList(outcome.fetchedData.arsipList);
+    if (
+      isNaskahNumberIssued(naskah) ||
+      isNaskahArchived(naskah) ||
+      (naskah.nomorSuratDipesan && naskah.status !== 'MENUNGGU_PENOMORAN')
+    ) {
+      showToast(`⚠ Naskah ini sudah memiliki nomor surat: ${naskah.nomorSuratDipesan || naskah.dokumenFinal?.nomorSuratResmi || '-'}`);
+      return;
     }
 
-    if (outcome.ok && outcome.result.success && outcome.result.data) {
-      try {
-        const { updatedList: newNaskahList, updatedNaskah } = terbitkanNomorSuratNaskah(
-          naskah.id,
-          outcome.result.data.nomorSuratLengkap,
-          outcome.result.data.id,
-          outcome.result.data.nomorUrut,
-          currentUser.nama,
-          currentUser.role,
-          latestNaskahList
+    issuingNaskahIdsRef.current.add(naskah.id);
+    try {
+      const now = new Date();
+      const tglHariIni = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+
+      // Gunakan pilihan nomor kosong jika konseptor memilih slot nomor kosong
+      const isKosongMode = !!(naskah.nomorUrutKosongDipilih && naskah.nomorUrutKosongDipilih > 0);
+
+      const payload: SubmitSuratPayload = {
+        kodeSurat: customKodeSurat || naskah.kodeSurat || 'B',
+        kodeKlasifikasi: naskah.klasifikasiArsip || 'VS.100',
+        perihal: naskah.perihal,
+        tujuan: naskah.tujuan || 'Kepala BPS Kabupaten/Kota se-Provinsi Kalimantan Barat',
+        tanggalSurat: naskah.tanggalSurat || tglHariIni,
+        namaPegawai: naskah.namaKonseptor,
+        timKerja: naskah.unitKerja,
+        isKosongMode: isKosongMode,
+        nomorUrutKosong: isKosongMode ? naskah.nomorUrutKosongDipilih : null,
+      };
+
+      const outcome = await submitSuratWithConflictResync(payload, config, suratList, false, {
+        authUser: currentUser,
+      });
+      setSuratList(outcome.updatedSuratList);
+      saveStoredSuratList(outcome.updatedSuratList);
+
+      let latestNaskahList = naskahList;
+      if (outcome.fetchedData?.naskahList) {
+        latestNaskahList = mergeRemoteNaskahPreservingLocalFiles(
+          outcome.fetchedData.naskahList,
+          naskahList,
+          config.googleDriveFolderId,
+          pendingLocalNaskahRef.current,
+          Date.now()
         );
-
-        setNaskahList(newNaskahList);
-        saveStoredNaskahList(newNaskahList);
-
-        if (outcome.resynced && outcome.previousOccupiedNomor) {
-          showToast(
-            `✔ Nomor #${outcome.previousOccupiedNomor} sempat terpakai pengguna lain. Sinkronisasi otomatis menerbitkan #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) untuk ${naskah.nomorRegistrasi}!`
-          );
-        } else {
-          showToast(
-            `✔ Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) berhasil diterbitkan dan terhubung dengan ${naskah.nomorRegistrasi}!`
-          );
-        }
-
-        // Catat notifikasi aktivitas real-time
-        addActivityNotification({
-          judul: `Nomor Surat Terbit: ${outcome.result.data.nomorSuratLengkap}`,
-          deskripsi: `Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) resmi diterbitkan untuk ${naskah.namaKonseptor}. Silakan proses TTD & berkas final.`,
-          pelaku: currentUser.nama,
-          rolePelaku: currentUser.role,
-          naskahId: naskah.id,
-          nomorRegistrasi: naskah.nomorRegistrasi,
-          nomorSurat: outcome.result.data.nomorSuratLengkap,
-          tipeAktivitas: 'NOMOR_TERBIT',
-          targetRoles: ['ADMIN', 'ARSIPARIS', naskah.roleVerifikatorDitunjuk].filter(Boolean),
-          targetKonseptor: naskah.namaKonseptor,
-          targetKonseptorId: naskah.konseptorId,
-          targetKonseptorUsername: naskah.konseptorUsername,
-        });
-
-        // Sync update naskah ke Google Spreadsheet
-        if (config.appsScriptUrl && updatedNaskah) {
-          sendAppsScriptAction('saveNaskah', updatedNaskah, config).catch(() => {});
-        }
-      } catch (err: any) {
-        showToast(`✕ Gagal menerbitkan nomor: ${err.message}`);
+        setNaskahList(latestNaskahList);
+        saveStoredNaskahList(latestNaskahList);
       }
-    } else {
-      showToast(`✕ Gagal membuat nomor surat: ${outcome.result.error || outcome.error || 'Terjadi kesalahan'}`);
+      if (outcome.fetchedData?.arsipList) {
+        setArsipSheetList(outcome.fetchedData.arsipList);
+      }
+
+      if (outcome.ok && outcome.result.success && outcome.result.data) {
+        try {
+          markLocalNaskahPending(naskah.id, 'upsert', true);
+          const { updatedList: newNaskahList, updatedNaskah } = terbitkanNomorSuratNaskah(
+            naskah.id,
+            outcome.result.data.nomorSuratLengkap,
+            outcome.result.data.id,
+            outcome.result.data.nomorUrut,
+            currentUser.nama,
+            currentUser.role,
+            latestNaskahList
+          );
+
+          setNaskahList(newNaskahList);
+          saveStoredNaskahList(newNaskahList);
+
+          if (outcome.resynced && outcome.previousOccupiedNomor) {
+            showToast(
+              `✔ Nomor #${outcome.previousOccupiedNomor} sempat terpakai pengguna lain. Sinkronisasi otomatis menerbitkan #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) untuk ${naskah.nomorRegistrasi}!`
+            );
+          } else {
+            showToast(
+              `✔ Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) berhasil diterbitkan dan terhubung dengan ${naskah.nomorRegistrasi}!`
+            );
+          }
+
+          // Catat notifikasi aktivitas real-time
+          addActivityNotification({
+            judul: `Nomor Surat Terbit: ${outcome.result.data.nomorSuratLengkap}`,
+            deskripsi: `Nomor surat #${outcome.result.data.nomorUrut} (${outcome.result.data.nomorSuratLengkap}) resmi diterbitkan untuk ${naskah.namaKonseptor}. Silakan proses TTD & berkas final.`,
+            pelaku: currentUser.nama,
+            rolePelaku: currentUser.role,
+            naskahId: naskah.id,
+            nomorRegistrasi: naskah.nomorRegistrasi,
+            nomorSurat: outcome.result.data.nomorSuratLengkap,
+            tipeAktivitas: 'NOMOR_TERBIT',
+            targetRoles: ['ADMIN', 'ARSIPARIS', naskah.roleVerifikatorDitunjuk].filter(Boolean),
+            targetKonseptor: naskah.namaKonseptor,
+            targetKonseptorId: naskah.konseptorId,
+            targetKonseptorUsername: naskah.konseptorUsername,
+          });
+
+          // Sync update naskah ke Google Spreadsheet
+          if (updatedNaskah) {
+            syncSavedNaskahToRemote(updatedNaskah);
+          } else {
+            markLocalNaskahSynced(naskah.id);
+          }
+        } catch (err: any) {
+          markLocalNaskahSynced(naskah.id);
+          showToast(`✕ Gagal menerbitkan nomor: ${err.message}`);
+        }
+      } else {
+        showToast(`✕ Gagal membuat nomor surat: ${outcome.result.error || outcome.error || 'Terjadi kesalahan'}`);
+      }
+    } finally {
+      issuingNaskahIdsRef.current.delete(naskah.id);
     }
   };
 
@@ -1597,8 +1715,9 @@ export default function App() {
         targetKonseptorUsername: updatedNaskah?.konseptorUsername,
       });
 
-      if (updatedNaskah && config.appsScriptUrl) {
-        sendAppsScriptAction('saveNaskah', updatedNaskah, config).catch(() => {});
+      if (updatedNaskah) {
+        markLocalNaskahPending(naskahId, 'upsert', true);
+        syncSavedNaskahToRemote(updatedNaskah);
       }
     } catch (err: any) {
       showToast(`✕ Gagal membuka kembali: ${err.message}`);
@@ -1631,6 +1750,7 @@ export default function App() {
 
     const changedItem = updatedList.find((n) => n.id === naskahId);
     if (changedItem) {
+      markLocalNaskahPending(naskahId, 'upsert', true);
       addActivityNotification({
         judul: `Draf Direvisi: ${changedItem.nomorRegistrasi}`,
         deskripsi: `${diunggahOleh} mengunggah berkas revisi draf. Catatan: ${catatanPerbaikan || 'Sesuai arahan verifikator.'}`,
@@ -1669,17 +1789,13 @@ export default function App() {
               saveStoredNaskahList(next);
               return next;
             });
-            if (config.appsScriptUrl) {
-              sendAppsScriptAction('saveNaskah', withDrive, config).catch(() => {});
-            }
-          } else if (config.appsScriptUrl) {
-            sendAppsScriptAction('saveNaskah', changedItem, config).catch(() => {});
+            syncSavedNaskahToRemote(withDrive);
+          } else {
+            syncSavedNaskahToRemote(changedItem);
           }
         })
         .catch(() => {
-          if (config.appsScriptUrl) {
-            sendAppsScriptAction('saveNaskah', changedItem, config).catch(() => {});
-          }
+          syncSavedNaskahToRemote(changedItem);
         });
     }
   };
@@ -1696,7 +1812,7 @@ export default function App() {
       return;
     }
 
-    const { updatedList } = arsipkanNaskahFinal(
+    const { updatedList, updatedNaskah: finalizedNaskah } = arsipkanNaskahFinal(
       naskahId,
       dokumenFinal,
       naskahList,
@@ -1706,7 +1822,10 @@ export default function App() {
     saveStoredNaskahList(updatedList);
     handleNavigateTab('arsip');
 
-    const changedItem = updatedList.find((n) => n.id === naskahId);
+    const changedItem = finalizedNaskah || updatedList.find((n) => n.id === naskahId);
+    if (targetNaskah) {
+      markLocalNaskahPending(naskahId, 'upsert', true);
+    }
     if (changedItem && config.appsScriptUrl) {
       sendAppsScriptAction('saveNaskah', changedItem, config).catch(() => {});
     }
@@ -1738,32 +1857,37 @@ export default function App() {
               driveUrl: driveRes.fileUrl,
               driveFolderPath: driveRes.folderPath,
             };
-            let syncedNaskah: NaskahDinas | undefined;
+            // Perbarui metadata Drive pada dokumenFinal di tempat tanpa menggandakan log riwayatAktivitas
+            const remotePayload: NaskahDinas = {
+              ...(changedItem || targetNaskah),
+              status: 'SELESAI_ARSIP',
+              dokumenFinal: driveUpdatedDoc,
+            };
             setNaskahList((prev) => {
-              const { updatedList: finalizedList, updatedNaskah } = arsipkanNaskahFinal(
-                naskahId,
-                driveUpdatedDoc,
-                prev,
-                currentUser ? { nama: currentUser.nama, role: currentUser.role } : undefined
+              const finalizedList = prev.map((item) =>
+                item.id === naskahId
+                  ? {
+                      ...item,
+                      status: 'SELESAI_ARSIP' as const,
+                      dokumenFinal: driveUpdatedDoc,
+                    }
+                  : item
               );
-              syncedNaskah = updatedNaskah;
               saveStoredNaskahList(finalizedList);
               return finalizedList;
             });
 
-            if (config.appsScriptUrl) {
-              const updatedNaskah: NaskahDinas = syncedNaskah || {
-                ...(changedItem || targetNaskah),
-                status: 'SELESAI_ARSIP',
-                dokumenFinal: driveUpdatedDoc,
-              };
-              sendAppsScriptAction('saveNaskah', updatedNaskah, config).catch(() => {});
+            syncSavedNaskahToRemote(remotePayload);
+          } else {
+            if (config.appsScriptUrl && driveRes.error) {
+              showToast(`⚠ Arsip tersimpan lokal, namun unggah Google Drive belum berhasil: ${driveRes.error}`);
             }
-          } else if (config.appsScriptUrl && driveRes.error) {
-            showToast(`⚠ Arsip tersimpan lokal, namun unggah Google Drive belum berhasil: ${driveRes.error}`);
+            markLocalNaskahSynced(naskahId);
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          markLocalNaskahSynced(naskahId);
+        });
     }
   };
 
@@ -1777,11 +1901,10 @@ export default function App() {
       showToast('✕ Anda tidak memiliki kewenangan mengubah data naskah dinas ini.');
       return;
     }
-    const { updatedList } = updateNaskahMetadata(updated.id, updated, naskahList);
+    const { updatedList, updatedNaskah } = updateNaskahMetadata(updated.id, updated, naskahList);
     setNaskahList(updatedList);
-    if (config.appsScriptUrl) {
-      sendAppsScriptAction('saveNaskah', updated, config).catch(() => {});
-    }
+    markLocalNaskahPending(updated.id, 'upsert', true);
+    syncSavedNaskahToRemote(updatedNaskah || updated);
     showToast(`✔ Naskah ${updated.nomorRegistrasi} berhasil diperbarui.`);
   };
 
@@ -1802,6 +1925,7 @@ export default function App() {
       return;
     }
 
+    markLocalNaskahPending(naskah.id, 'delete', true);
     const nextList = deleteNaskahDinas(naskah.id, naskahList);
     setNaskahList(nextList);
     saveStoredNaskahList(nextList);
@@ -1821,9 +1945,12 @@ export default function App() {
         sheetSuccess = res.success;
       } catch {
         sheetSuccess = false;
+      } finally {
+        markLocalNaskahSynced(naskah.id);
       }
     } else {
       sheetSuccess = true;
+      markLocalNaskahSynced(naskah.id);
     }
 
     // Hapus seluruh file terkait di Google Drive (Folder Draft & Arsip)
@@ -1887,12 +2014,32 @@ export default function App() {
     const { updatedList } = updateArsipMetadata(naskahId, updatedDoc, naskahList);
     setNaskahList(updatedList);
     saveStoredNaskahList(updatedList);
+    setArsipSheetList((prev) =>
+      prev.map((a) =>
+        a.nomorSuratResmi === updatedDoc.nomorSuratResmi ||
+        (updatedDoc.driveFileId && a.driveFileId === updatedDoc.driveFileId)
+          ? {
+              ...a,
+              tanggalPenetapan: updatedDoc.tanggalPenetapan,
+              tipeTandaTangan: updatedDoc.tipeTandaTangan,
+              pejabatPenandatangan: updatedDoc.pejabatPenandatangan,
+              tingkatKeamanan: updatedDoc.tingkatKeamanan,
+              lokasiPenyimpanan: updatedDoc.lokasiPenyimpanan,
+            }
+          : a
+      )
+    );
     const updatedItem = updatedList.find((n) => n.id === naskahId);
+    if (updatedItem) {
+      markLocalNaskahPending(naskahId, 'upsert', true);
+    }
     if (config.appsScriptUrl) {
       syncUpdateArsip(updatedDoc.nomorSuratResmi, updatedDoc, config).catch(() => {});
       if (updatedItem) {
-        sendAppsScriptAction('saveNaskah', updatedItem, config).catch(() => {});
+        syncSavedNaskahToRemote(updatedItem);
       }
+    } else if (updatedItem) {
+      markLocalNaskahSynced(naskahId);
     }
   };
 
@@ -1904,10 +2051,38 @@ export default function App() {
       return;
     }
 
+    const hadLocalNaskah = naskahList.some((n) => n.id === naskah.id);
+    if (hadLocalNaskah) {
+      markLocalNaskahPending(naskah.id, 'upsert', true);
+    }
+
     const nomorResmi = naskah.dokumenFinal?.nomorSuratResmi || naskah.nomorRegistrasi;
-    const nextList = deleteArsipItem(naskah.id, naskahList);
-    setNaskahList(nextList);
-    saveStoredNaskahList(nextList);
+
+    // Kumpulkan seluruh file ID yang tersimpan di Google Drive (Folder Arsip dan Draft) sebelum dibersihkan
+    const driveFileIds: (string | undefined)[] = [
+      naskah.dokumenFinal?.driveFileId,
+      naskah.driveDraftFileId,
+      ...(naskah.riwayatVersi || []).map((v) => v.driveFileId),
+    ].filter(Boolean);
+
+    const rawResetList = deleteArsipItem(naskah.id, naskahList);
+    // Bersihkan referensi file Drive yang ikut dihapus agar tidak meninggalkan tautan mati pada naskah
+    const cleanedResetList = rawResetList.map((item) => {
+      if (item.id !== naskah.id) return item;
+      return {
+        ...item,
+        driveDraftFileId: undefined,
+        driveDraftUrl: undefined,
+        driveDraftFolderPath: undefined,
+        riwayatVersi: (item.riwayatVersi || []).map((v) => ({
+          ...v,
+          driveFileId: undefined,
+          driveUrl: undefined,
+        })),
+      };
+    });
+    setNaskahList(cleanedResetList);
+    saveStoredNaskahList(cleanedResetList);
 
     const targetDriveId = naskah.dokumenFinal?.driveFileId;
     setArsipSheetList((prev) =>
@@ -1921,14 +2096,7 @@ export default function App() {
       setDriveFilesList((prev) => prev.filter((f) => f.fileId !== targetDriveId));
     }
 
-    // Kumpulkan seluruh file ID yang tersimpan di Google Drive (Folder Arsip dan Draft)
-    const driveFileIds: (string | undefined)[] = [
-      naskah.dokumenFinal?.driveFileId,
-      naskah.driveDraftFileId,
-      ...(naskah.riwayatVersi || []).map((v) => v.driveFileId),
-    ].filter(Boolean);
-
-    // Hapus di Google Spreadsheet Sheet ArsipDigital & NaskahDinas
+    // Hapus di Google Spreadsheet Sheet ArsipDigital
     if (config.appsScriptUrl) {
       try {
         await syncDeleteArsip(nomorResmi, config);
@@ -1949,6 +2117,16 @@ export default function App() {
         role: currentUser.role,
       }
     );
+
+    // Sinkronkan status NaskahDinas yang dikembalikan ke Sheet NaskahDinas agar arsip terhapus tidak muncul kembali saat polling
+    if (hadLocalNaskah) {
+      const resetItem = cleanedResetList.find((item) => item.id === naskah.id);
+      if (resetItem) {
+        await syncSavedNaskahToRemote(resetItem);
+      } else {
+        markLocalNaskahSynced(naskah.id);
+      }
+    }
 
     // Catat ke audit log
     setRiwayatPenghapusanAudit((prev) => {
@@ -1987,6 +2165,7 @@ export default function App() {
       return;
     }
     setIsSyncing(true);
+    const syncStartedAt = Date.now();
     try {
       const res = await fetchSpreadsheetData(config, currentUser);
       if (res.success) {
@@ -2024,7 +2203,9 @@ export default function App() {
             const merged = mergeRemoteNaskahPreservingLocalFiles(
               res.naskahList!,
               prev,
-              config.googleDriveFolderId
+              config.googleDriveFolderId,
+              pendingLocalNaskahRef.current,
+              syncStartedAt
             );
             saveStoredNaskahList(merged);
             const newMap = new Map<string, NaskahDinas>();
@@ -2080,9 +2261,7 @@ export default function App() {
           });
         }
         const archivedSyncedCount =
-          (res.naskahList || []).filter(
-            (n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN' || Boolean(n.dokumenFinal)
-          ).length || res.arsipList?.length || 0;
+          (res.naskahList || []).filter((n) => isNaskahArchived(n)).length || res.arsipList?.length || 0;
         showToast(
           `✔ Sinkronisasi berhasil! ${res.suratList?.length ?? 0} surat, ${res.naskahList?.length ?? 0} naskah (${archivedSyncedCount} arsip) & ${res.userList?.length ?? 0} akun diperbarui.`
         );
@@ -2260,7 +2439,9 @@ export default function App() {
       const mergedNaskah = mergeRemoteNaskahPreservingLocalFiles(
         outcome.fetchedData.naskahList,
         naskahList,
-        config.googleDriveFolderId
+        config.googleDriveFolderId,
+        pendingLocalNaskahRef.current,
+        Date.now()
       );
       setNaskahList(mergedNaskah);
       saveStoredNaskahList(mergedNaskah);

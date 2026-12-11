@@ -54,6 +54,7 @@ import { PaginationControls, paginateItems } from './PaginationControls';
 import {
   canUserViewNaskah,
   isNaskahAssignedToVerifikator,
+  isNaskahNumberIssued,
   isNaskahOwnedByKonseptor,
 } from '../utils/naskahStorage';
 
@@ -261,13 +262,11 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
 
   const handleConfirmDelete = () => {
     if (!deletingNaskah || !onDeleteNaskah) return;
-    const reg = deletingNaskah.nomorRegistrasi;
     onDeleteNaskah(deletingNaskah);
     setDeletingNaskah(null);
     if (selectedNaskah && selectedNaskah.id === deletingNaskah.id) {
       setSelectedNaskah(null);
     }
-    onToast(`✔ Draf ${reg} telah dihapus dari sistem & database.`);
   };
 
   const renderStatusBadge = (status: StatusNaskah) => {
@@ -497,12 +496,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
             const isWaitingNumber =
               item.status === 'MENUNGGU_PENOMORAN' ||
               (item.status === 'TERVERIFIKASI' && !item.nomorSuratDipesan);
-            const isNumberIssued =
-              item.status === 'NOMOR_DITERBITKAN' ||
-              item.status === 'MENUNGGU_DOKUMEN_FINAL' ||
-              (item.nomorSuratDipesan &&
-                item.status !== 'SELESAI_ARSIP' &&
-                item.status !== 'FINAL_DIARSIPKAN');
+            const isNumberIssued = isNaskahNumberIssued(item);
 
             return (
               <div

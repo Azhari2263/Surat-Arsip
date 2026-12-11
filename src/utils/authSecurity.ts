@@ -338,37 +338,50 @@ export function touchSessionActivity(
   now: number = Date.now(),
   idleTimeoutMs: number = SESSION_IDLE_TIMEOUT_MS
 ): { active: boolean; expiredReason?: string } {
+  let raw: string | null = null;
+  let parsed: unknown = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_AUTH_USER);
+    raw = localStorage.getItem(STORAGE_KEY_AUTH_USER);
     if (!raw) return { active: false };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !('user' in parsed)) {
-      return { active: false };
-    }
-    const session = parsed as StoredAuthSession;
-    if (now >= session.maxExpiresAt) {
-      clearAuthSessionStorage();
-      return {
-        active: false,
-        expiredReason: 'Batas waktu sesi maksimal (8 jam) telah berakhir. Silakan masuk kembali.',
-      };
-    }
-    if (now >= session.expiresAt || now - session.lastActivityAt >= idleTimeoutMs) {
-      clearAuthSessionStorage();
-      return {
-        active: false,
-        expiredReason: 'Sesi Anda telah berakhir karena tidak ada aktivitas selama 30 menit. Silakan masuk kembali.',
-      };
-    }
-
-    const updated: StoredAuthSession = {
-      ...session,
-      lastActivityAt: now,
-      expiresAt: Math.min(now + idleTimeoutMs, session.maxExpiresAt),
-    };
-    localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(updated));
-    return { active: true };
+    parsed = JSON.parse(raw);
   } catch {
-    return { active: true };
+    // JSON sesi rusak atau tidak terbaca -> bersihkan agar tidak dianggap aktif terus-menerus
+    try {
+      clearAuthSessionStorage();
+    } catch {
+      // ignore storage cleanup errors
+    }
+    return { active: false };
   }
+
+  if (!parsed || typeof parsed !== 'object' || !('user' in parsed)) {
+    return { active: false };
+  }
+  const session = parsed as StoredAuthSession;
+  if (now >= session.maxExpiresAt) {
+    clearAuthSessionStorage();
+    return {
+      active: false,
+      expiredReason: 'Batas waktu sesi maksimal (8 jam) telah berakhir. Silakan masuk kembali.',
+    };
+  }
+  if (now >= session.expiresAt || now - session.lastActivityAt >= idleTimeoutMs) {
+    clearAuthSessionStorage();
+    return {
+      active: false,
+      expiredReason: 'Sesi Anda telah berakhir karena tidak ada aktivitas selama 30 menit. Silakan masuk kembali.',
+    };
+  }
+
+  const updated: StoredAuthSession = {
+    ...session,
+    lastActivityAt: now,
+    expiresAt: Math.min(now + idleTimeoutMs, session.maxExpiresAt),
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY_AUTH_USER, JSON.stringify(updated));
+  } catch {
+    // Jika penyimpanan penuh (QuotaExceededError), tetap pertahankan sesi aktif yang masih valid di memori
+  }
+  return { active: true };
 }

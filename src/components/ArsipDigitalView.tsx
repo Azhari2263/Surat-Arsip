@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { AppConfig, ArsipDigitalRecord, DokumenFinal, DriveArchiveFile, NaskahDinas, UserProfile } from '../types';
 import { TIM_KERJA_OPTIONS } from '../data/bpsClassifications';
-import { formatTanggalIndo } from '../utils/storage';
+import { formatTanggalIndo, localDateInputValue } from '../utils/storage';
 import {
   getDriveFolderUrl,
   generateFinalArsipFileName,
@@ -38,7 +38,11 @@ import {
 } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
 import { PaginationControls, paginateItems } from './PaginationControls';
-import { isNaskahOwnedByKonseptor } from '../utils/naskahStorage';
+import {
+  isNaskahArchived,
+  isNaskahNumberIssued,
+  isNaskahOwnedByKonseptor,
+} from '../utils/naskahStorage';
 import { escapeCsvCell } from '../utils/securityHelpers';
 
 interface ArsipDigitalViewProps {
@@ -107,10 +111,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
   // Submissions ready for final archive upload
   const readyForArchiveList = useMemo(() => {
     return naskahList.filter((n) => {
-      const isIssued =
-        n.status === 'NOMOR_DITERBITKAN' ||
-        n.status === 'MENUNGGU_DOKUMEN_FINAL' ||
-        (n.nomorSuratDipesan && n.status !== 'SELESAI_ARSIP' && n.status !== 'FINAL_DIARSIPKAN');
+      const isIssued = isNaskahNumberIssued(n);
       if (!isIssued) return false;
       if (currentUser?.role === 'ADMIN' || currentUser?.role === 'ARSIPARIS') return true;
       if (currentUser?.role === 'KONSEPTOR') {
@@ -136,7 +137,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
   // Documents with SELESAI_ARSIP or FINAL_DIARSIPKAN status (defensively build fallback dokumenFinal if omitted by Sheets cell size limit)
   const allArchivedItems = useMemo(() => {
     return naskahList
-      .filter((n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN' || Boolean(n.dokumenFinal))
+      .filter((n) => isNaskahArchived(n))
       .map((n) => {
         if (n.dokumenFinal) return n;
         const nomorResmi = n.nomorSuratDipesan || n.nomorRegistrasi;
@@ -243,14 +244,9 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     }
   };
 
-  const canManage = (item: NaskahDinas): boolean => {
+  const canManage = (_item: NaskahDinas): boolean => {
     if (!currentUser) return false;
-    if (currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS') return true;
-    // Role Konseptor can manage and upload their own submissions
-    if (currentUser.role === 'KONSEPTOR') {
-      return isNaskahOwnedByKonseptor(item, currentUser);
-    }
-    return false;
+    return currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS';
   };
 
   const handleStartEdit = (item: NaskahDinas) => {
@@ -299,9 +295,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     if (selectedDoc?.id === deletingDoc.id) {
       setSelectedDoc(null);
     }
-    const noSurat = deletingDoc.dokumenFinal?.nomorSuratResmi || deletingDoc.nomorRegistrasi;
     setDeletingDoc(null);
-    onToast(`✔ Arsip digital ${noSurat} berhasil dihapus dari sistem dan database.`);
   };
 
   const exportArsipCSV = () => {
@@ -334,7 +328,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Daftar_Arsip_Digital_BPS_Kalbar_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `Daftar_Arsip_Digital_BPS_Kalbar_${localDateInputValue()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

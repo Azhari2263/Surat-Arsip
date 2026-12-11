@@ -32,11 +32,29 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<DirectFileInput | null>(null);
 
-  const lastCatatan = naskah.riwayatVerifikasi.slice(-1)[0];
+  const riwayatVerifikasiList = Array.isArray(naskah.riwayatVerifikasi) ? naskah.riwayatVerifikasi : [];
+  const riwayatVersiList = Array.isArray(naskah.riwayatVersi) ? naskah.riwayatVersi : [];
+  const lastCatatan = riwayatVerifikasiList.slice(-1)[0];
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (ext !== 'doc' && ext !== 'docx') {
+      const msg = 'Draf revisi wajib berformat Microsoft Word (.doc atau .docx).';
+      setFormError(msg);
+      onToast(`⚠ ${msg}`);
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      const msg = 'Ukuran file draf revisi maksimal 20 MB.';
+      setFormError(msg);
+      onToast(`⚠ ${msg}`);
+      return;
+    }
 
     setFormError(null);
     const reader = new FileReader();
@@ -47,6 +65,11 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
         type: file.type || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         dataUrl: event.target?.result as string,
       });
+    };
+    reader.onerror = () => {
+      const msg = 'Gagal membaca berkas revisi lokal. Silakan coba pilih ulang file.';
+      setFormError(msg);
+      onToast(`⚠ ${msg}`);
     };
     reader.readAsDataURL(file);
   };
@@ -73,7 +96,7 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
       naskah.namaKonseptor,
       catatanPerbaikan.trim()
     );
-    onToast(`✔ Draf perbaikan (Versi ${naskah.riwayatVersi.length + 1}.0) berhasil diajukan kembali ke verifikator!`);
+    onToast(`✔ Draf perbaikan (Versi ${riwayatVersiList.length + 1}.0) berhasil diajukan kembali ke verifikator!`);
     onClose();
   };
 
@@ -90,7 +113,7 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900">Unggah Draf Hasil Perbaikan (Revisi)</h3>
               <p className="text-xs text-slate-500 font-mono-tabular">
-                {naskah.nomorRegistrasi} · Versi Berikutnya: v{naskah.riwayatVersi.length + 1}.0
+                {naskah.nomorRegistrasi} · Versi Berikutnya: v{riwayatVersiList.length + 1}.0
               </p>
             </div>
           </div>

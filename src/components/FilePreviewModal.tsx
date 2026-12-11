@@ -38,23 +38,34 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
     [file, rootFolderId]
   );
 
+  const dataUrlMimeMatch = (file?.dataUrl || '').match(/^data:([^;,]+)/i);
+  const effectiveMime = (dataUrlMimeMatch?.[1] || file?.type || '').trim().toLowerCase();
+  const isActiveHtmlOrSvgMime =
+    effectiveMime.includes('html') ||
+    effectiveMime.includes('xhtml') ||
+    effectiveMime.includes('svg') ||
+    effectiveMime === 'application/javascript' ||
+    effectiveMime === 'text/javascript';
+
   const fileCategory = useMemo(() => {
     if (!file) return 'other';
     const lowerName = (file.name || '').toLowerCase();
     const lowerType = (file.type || '').toLowerCase();
-    const dataPrefix = (file.dataUrl || '').slice(0, 60).toLowerCase();
+    const dataPrefix = (file.dataUrl || '').slice(0, 80).toLowerCase();
 
     if (
-      lowerType.includes('pdf') ||
-      lowerName.endsWith('.pdf') ||
-      dataPrefix.includes('application/pdf')
+      !isActiveHtmlOrSvgMime &&
+      (lowerType === 'application/pdf' ||
+        dataPrefix.startsWith('data:application/pdf') ||
+        (lowerName.endsWith('.pdf') && (!effectiveMime || effectiveMime === 'application/pdf' || effectiveMime === 'application/octet-stream')))
     ) {
       return 'pdf';
     }
     if (
-      lowerType.startsWith('image/') ||
-      /\.(png|jpe?g|gif|webp|bmp|svg)$/.test(lowerName) ||
-      dataPrefix.includes('image/')
+      !isActiveHtmlOrSvgMime &&
+      (effectiveMime.startsWith('image/') ||
+        (!effectiveMime && /\.(png|jpe?g|gif|webp|bmp)$/.test(lowerName)) ||
+        (/\.(png|jpe?g|gif|webp|bmp)$/.test(lowerName) && effectiveMime === 'application/octet-stream'))
     ) {
       return 'image';
     }
@@ -73,28 +84,26 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
       return 'text';
     }
     return 'other';
-  }, [file]);
+  }, [file, effectiveMime, isActiveHtmlOrSvgMime]);
 
-  // Kelola Blob URL untuk PDF / Image / Tab Baru lokal
+  // Kelola Blob URL yang aman hanya untuk PDF / gambar non-SVG lokal (hindari blob HTML/SVG same-origin)
   useEffect(() => {
-    if (!file) {
+    if (!file || isActiveHtmlOrSvgMime) {
       setBlobUrl(null);
       return;
     }
 
     let createdUrl: string | null = null;
-    if (access.hasDataUrl && file.dataUrl) {
-      const blob = dataUrlToBlob(file.dataUrl, file.type || 'application/octet-stream');
-      if (blob) {
+    if (access.hasDataUrl && file.dataUrl && (fileCategory === 'pdf' || fileCategory === 'image')) {
+      const safeFallbackMime =
+        fileCategory === 'pdf' ? 'application/pdf' : file.type || 'application/octet-stream';
+      const blob = dataUrlToBlob(file.dataUrl, safeFallbackMime);
+      if (blob && !blob.type.toLowerCase().includes('html') && !blob.type.toLowerCase().includes('svg')) {
         createdUrl = URL.createObjectURL(blob);
         setBlobUrl(createdUrl);
       } else {
         setBlobUrl(null);
       }
-    } else if (file.htmlContent) {
-      const blob = new Blob([file.htmlContent], { type: 'text/html;charset=utf-8' });
-      createdUrl = URL.createObjectURL(blob);
-      setBlobUrl(createdUrl);
     } else {
       setBlobUrl(null);
     }
@@ -104,7 +113,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [file, access.hasDataUrl]);
+  }, [file, access.hasDataUrl, fileCategory, isActiveHtmlOrSvgMime]);
 
   // Parse pratinjau dokumen Word / Teks lokal apabila tidak menggunakan Drive Preview iframe
   useEffect(() => {
@@ -151,12 +160,12 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   const isSvgFile =
     (file.type || '').toLowerCase().includes('svg') ||
     (file.name || '').toLowerCase().endsWith('.svg') ||
-    (file.dataUrl || '').slice(0, 60).toLowerCase().includes('image/svg');
+    isActiveHtmlOrSvgMime;
 
   // Tautan langsung untuk tombol "Buka di Tab Baru" (SELALU ke file langsung atau blob URL aman, TIDAK PERNAH HTML/SVG same-origin atau folder)
   const newTabUrl =
     access.viewUrl ||
-    (fileCategory === 'pdf' || (fileCategory === 'image' && !isSvgFile) ? blobUrl : null);
+    (!isActiveHtmlOrSvgMime && (fileCategory === 'pdf' || (fileCategory === 'image' && !isSvgFile)) ? blobUrl : null);
 
   const handleDownload = () => {
     const res = triggerDirectDownload(file, rootFolderId);
@@ -184,6 +193,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
                 {file.size && file.size > 0 ? <span>{(file.size / 1024).toFixed(1)} KB</span> : null}
                 {access.fileId && (
                   <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-sans font-semibold text-[10px]">
+                    Google Drive
                   </span>
                 )}
                 {!access.fileId && access.hasDataUrl && (

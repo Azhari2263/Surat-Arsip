@@ -260,6 +260,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
   const handleTemplateFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     readFileAsDataUrl(
       file,
@@ -539,6 +540,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
   const handleHukumFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     readFileAsDataUrl(
       file,

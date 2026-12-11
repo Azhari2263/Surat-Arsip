@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Archive, Upload, X, FileText, ShieldCheck, AlertCircle, Eye } from 'lucide-react';
 import { AppConfig, DokumenFinal, NaskahDinas, TipeTandaTangan } from '../types';
 import { DirectFileInput, extractBulanFolder, extractTahun } from '../utils/googleDriveSync';
+import { localDateInputValue } from '../utils/storage';
 import { FilePreviewModal } from './FilePreviewModal';
 
 interface UnggahFinalModalProps {
@@ -24,7 +25,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
     naskah.nomorSuratDipesan || `B-368/${defaultUnitCode}/${naskah.klasifikasiArsip}/2026`
   );
   const [tanggalPenetapan, setTanggalPenetapan] = useState(
-    new Date().toISOString().slice(0, 10)
+    localDateInputValue()
   );
   const [tipeTandaTangan, setTipeTandaTangan] = useState<TipeTandaTangan>('TTE');
   const [pejabatPenandatangan, setPejabatPenandatangan] = useState(
@@ -46,6 +47,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
 
   const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith('.pdf')) {
@@ -71,6 +73,11 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
         type: file.type || 'application/pdf',
         dataUrl: event.target?.result as string,
       });
+    };
+    reader.onerror = () => {
+      const msg = 'Gagal membaca berkas PDF lokal. Silakan pilih ulang file PDF.';
+      setFormError(msg);
+      onToast(`⚠ ${msg}`);
     };
     reader.readAsDataURL(file);
   };
