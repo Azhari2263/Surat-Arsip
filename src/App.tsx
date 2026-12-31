@@ -3115,7 +3115,7 @@ export default function App() {
               </div>
 
               <div className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
-                Unit: <strong>{config.kodeUnit || '6100'}0</strong>
+                Unit: <strong>{!config.kodeUnit || config.kodeUnit.trim() === '6100' ? '61000' : config.kodeUnit.trim()}</strong>
               </div>
             </div>
 

@@ -20,7 +20,8 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
   onSubmitFinal,
   onToast,
 }) => {
-  const defaultUnitCode = config?.kodeUnit || '6100';
+  const rawUnitCode = (config?.kodeUnit || '6100').trim() || '6100';
+  const defaultUnitCode = rawUnitCode === '6100' ? '61000' : rawUnitCode;
   const currentYear = new Date().getFullYear();
   const [nomorSuratResmi, setNomorSuratResmi] = useState(
     naskah.nomorSuratDipesan || `B-1/${defaultUnitCode}/${naskah.klasifikasiArsip}/${currentYear}`

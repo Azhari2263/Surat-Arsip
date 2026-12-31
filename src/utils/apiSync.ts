@@ -819,7 +819,8 @@ function submitSurat(data, customSs) {
       const tglObj  = new Date();
       let tahun     = parseTahunInput_(data.tanggalSurat, tglObj.getFullYear());
       const namaBulan = getNamaBulan(tglObj);
-      const kodeUnitAktif = String(data.kodeUnit || KODE_UNIT || "6100");
+      const kodeUnitAktif = String(data.kodeUnit || KODE_UNIT || "6100").trim() || "6100";
+      const kodeUnitSurat = kodeUnitAktif === "6100" ? "61000" : kodeUnitAktif;
       const enableMonday = data.enableMondayRule !== false;
 
       const timKerja = data.timKerja === "Lainnya"
@@ -889,7 +890,7 @@ function submitSurat(data, customSs) {
 
         if (enableMonday && isHariSenin() && isOrangPertamaHariIni(sheet)) {
           if (!isDuplicate(nomorUrut, sheet, tahun)) {
-            const nomorSuratKosong = "-" + nomorUrut + "/" + kodeUnitAktif + "//" + tahun;
+            const nomorSuratKosong = "-" + nomorUrut + "/" + kodeUnitSurat + "//" + tahun;
             sheet.appendRow([
               nomorSuratKosong, "", nomorUrut, "",
               "", "", tglObj, namaBulan, "", "", waktuSekarang, "KOSONG"
@@ -921,7 +922,7 @@ function submitSurat(data, customSs) {
       const useProvidedLabel = data.nomorSuratLengkap && (expectedNomorForLabel === 0 || expectedNomorForLabel === nomorUrut || data.isKosongMode);
       const nomorSurat = useProvidedLabel
         ? data.nomorSuratLengkap
-        : ((data.kodeSurat || "B") + "-" + nomorUrut + "/" + kodeUnitAktif + "/" + kodeKlasif + "/" + tahun);
+        : ((data.kodeSurat || "B") + "-" + nomorUrut + "/" + kodeUnitSurat + "/" + kodeKlasif + "/" + tahun);
       const tglFormatted = Utilities.formatDate(tglObj, tz, "dd/MM/yyyy");
       const waktuInput   = data.waktuInput || waktuSekarang;
 

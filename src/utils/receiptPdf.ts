@@ -130,7 +130,7 @@ export function buildSuratReceiptFromNaskah(
     kodeSurat: parseKodeSuratFromNomorSurat(issuedNumber, naskah.kodeSurat),
     nomorSuratLengkap:
       issuedNumber ||
-      `${naskah.kodeSurat || 'B'}-${String(nomorUrut).padStart(3, '0')}/${config.kodeUnit || '6100'}0/${naskah.klasifikasiArsip || 'VS.100'}/${new Date().getFullYear()}`,
+      `${naskah.kodeSurat || 'B'}-${String(nomorUrut).padStart(3, '0')}/${(config.kodeUnit || '6100').trim() === '6100' ? '61000' : (config.kodeUnit || '61000').trim()}/${naskah.klasifikasiArsip || 'VS.100'}/${new Date().getFullYear()}`,
     bulan: deriveBulanFromDate(tanggalFallback),
     tanggalSurat: tanggalFallback,
     kodeKlasifikasi: naskah.klasifikasiArsip || '-',

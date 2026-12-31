@@ -497,7 +497,8 @@ export function processSubmitSurat(
       if (config.enableMondayRule && isMonday && isFirstToday) {
         // Buat Placeholder Nomor Kosong (menggunakan nomorUrut saat ini pada tahun aktif)
         if (!isDuplicate(nomorUrutFinal, listCopy, targetTahun)) {
-          const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+          const rawKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+          const safeKodeUnit = rawKodeUnit === '6100' ? '61000' : rawKodeUnit;
           const nomorSuratKosong = `-${nomorUrutFinal}/${safeKodeUnit}//${targetTahun}`;
           const emptyPlaceholder: SuratKeluar = {
             id: `surat-${targetTahun}-${nomorUrutFinal}-kosong-${Date.now()}`,
@@ -549,7 +550,8 @@ export function processSubmitSurat(
       bulanFinal = namaBulanSekarang;
     }
 
-    const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+    const rawKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
+    const safeKodeUnit = rawKodeUnit === '6100' ? '61000' : rawKodeUnit;
     const nomorSuratLengkap = `${payload.kodeSurat}-${nomorUrutFinal}/${safeKodeUnit}/${payload.kodeKlasifikasi}/${targetTahun}`;
 
     const newSurat: SuratKeluar = {

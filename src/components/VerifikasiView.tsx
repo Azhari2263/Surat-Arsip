@@ -828,7 +828,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
                     type="text"
                     value={editNomorDipesan}
                     onChange={(e) => setEditNomorDipesan(e.target.value)}
-                    placeholder="Contoh: B-367/6100/..."
+                    placeholder="Contoh: B-367/61000/..."
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
                 </div>
