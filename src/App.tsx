@@ -1074,10 +1074,15 @@ export default function App() {
     return 0;
   }, [visibleNaskahList, currentUser, config.pemetaanVerifikator]);
 
+  const isPrivilegedDriveRole =
+    currentUser?.role === 'ADMIN' || currentUser?.role === 'ARSIPARIS';
+
   // Gabungkan NaskahDinas, Sheet ArsipDigital, dan Drive Archive Files agar Arsip Digital selalu sinkron dan lengkap
+  // Tautan/ID Google Drive & driveFilesList hanya dibagikan ke ADMIN dan ARSIPARIS
   const { mergedNaskahForArsipView, totalArsipCount } = useMemo(() => {
     const matchedArsipIndices = new Set<number>();
     const matchedDriveIndices = new Set<number>();
+    const activeDriveFiles = isPrivilegedDriveRole ? driveFilesList : [];
 
     const findMatchingDriveIndex = (
       driveFileId?: string,
@@ -1128,25 +1133,29 @@ export default function App() {
       const arsipRec = arsipIdx >= 0 ? arsipSheetList[arsipIdx] : undefined;
       if (arsipIdx >= 0) matchedArsipIndices.add(arsipIdx);
 
-      const driveIdx = findMatchingDriveIndex(
-        n.dokumenFinal?.driveFileId || arsipRec?.driveFileId,
-        nomorCandidate,
-        n.perihal,
-        n.unitKerja
-      );
-      const driveFile = driveIdx >= 0 ? driveFilesList[driveIdx] : undefined;
+      const driveIdx = isPrivilegedDriveRole
+        ? findMatchingDriveIndex(
+            n.dokumenFinal?.driveFileId || arsipRec?.driveFileId,
+            nomorCandidate,
+            n.perihal,
+            n.unitKerja
+          )
+        : -1;
+      const driveFile = driveIdx >= 0 ? activeDriveFiles[driveIdx] : undefined;
       if (driveIdx >= 0) matchedDriveIndices.add(driveIdx);
 
       const existingDoc = n.dokumenFinal;
-      const realDriveId =
-        extractDriveFileId(existingDoc?.driveFileId || existingDoc?.driveUrl, config.googleDriveFolderId) ||
-        extractDriveFileId(arsipRec?.driveFileId || arsipRec?.driveUrl, config.googleDriveFolderId) ||
-        extractDriveFileId(driveFile?.fileId || driveFile?.fileUrl, config.googleDriveFolderId) ||
-        undefined;
-
-      const resolvedDriveUrl = realDriveId
-        ? getDriveFileUrl(realDriveId, config.googleDriveFolderId)
+      const realDriveId = isPrivilegedDriveRole
+        ? extractDriveFileId(existingDoc?.driveFileId || existingDoc?.driveUrl, config.googleDriveFolderId) ||
+          extractDriveFileId(arsipRec?.driveFileId || arsipRec?.driveUrl, config.googleDriveFolderId) ||
+          extractDriveFileId(driveFile?.fileId || driveFile?.fileUrl, config.googleDriveFolderId) ||
+          undefined
         : undefined;
+
+      const resolvedDriveUrl =
+        isPrivilegedDriveRole && realDriveId
+          ? getDriveFileUrl(realDriveId, config.googleDriveFolderId)
+          : undefined;
 
       const tglPenetapan =
         existingDoc?.tanggalPenetapan ||
@@ -1189,14 +1198,16 @@ export default function App() {
         kodeUnitArsip:
           existingDoc?.kodeUnitArsip || config.kodeUnit || '6100',
         tingkatKeamanan: existingDoc?.tingkatKeamanan || arsipRec?.tingkatKeamanan || 'Biasa',
-        lokasiPenyimpanan:
-          existingDoc?.lokasiPenyimpanan ||
-          arsipRec?.lokasiPenyimpanan ||
-          'Google Drive Arsip Digital',
+        lokasiPenyimpanan: isPrivilegedDriveRole
+          ? existingDoc?.lokasiPenyimpanan ||
+            arsipRec?.lokasiPenyimpanan ||
+            'Google Drive Arsip Digital'
+          : 'Arsip Digital BPS',
         driveFileId: realDriveId,
         driveUrl: resolvedDriveUrl,
-        driveFolderPath:
-          existingDoc?.driveFolderPath || arsipRec?.driveFolderPath || driveFile?.folderPath,
+        driveFolderPath: isPrivilegedDriveRole
+          ? existingDoc?.driveFolderPath || arsipRec?.driveFolderPath || driveFile?.folderPath
+          : undefined,
       };
 
       return {
@@ -1205,22 +1216,26 @@ export default function App() {
       };
     });
 
-    // Tambahkan entri Sheet ArsipDigital yang tidak memiliki pasangan langsung di NaskahDinas
+    // Tambahkan entri Sheet ArsipDigital yang tidak memiliki pasangan langsung di NaskahDinas (hanya Admin/Arsiparis/Viewer)
+    if (isPrivilegedDriveRole || currentUser?.role === 'VIEWER') {
     arsipSheetList.forEach((arsip, idx) => {
       if (matchedArsipIndices.has(idx)) return;
-      const driveIdx = findMatchingDriveIndex(
-        arsip.driveFileId,
-        arsip.nomorSuratResmi,
-        arsip.perihal,
-        arsip.unitKerja
-      );
-      const driveFile = driveIdx >= 0 ? driveFilesList[driveIdx] : undefined;
+      const driveIdx = isPrivilegedDriveRole
+        ? findMatchingDriveIndex(
+            arsip.driveFileId,
+            arsip.nomorSuratResmi,
+            arsip.perihal,
+            arsip.unitKerja
+          )
+        : -1;
+      const driveFile = driveIdx >= 0 ? activeDriveFiles[driveIdx] : undefined;
       if (driveIdx >= 0) matchedDriveIndices.add(driveIdx);
 
-      const realDriveId =
-        extractDriveFileId(arsip.driveFileId || arsip.driveUrl, config.googleDriveFolderId) ||
-        extractDriveFileId(driveFile?.fileId || driveFile?.fileUrl, config.googleDriveFolderId) ||
-        undefined;
+      const realDriveId = isPrivilegedDriveRole
+        ? extractDriveFileId(arsip.driveFileId || arsip.driveUrl, config.googleDriveFolderId) ||
+          extractDriveFileId(driveFile?.fileId || driveFile?.fileUrl, config.googleDriveFolderId) ||
+          undefined
+        : undefined;
 
       const resolvedFileName = driveFile?.fileName || arsip.namaFile;
 
@@ -1261,16 +1276,24 @@ export default function App() {
           klasifikasiArsip: '-',
           kodeUnitArsip: config.kodeUnit || '6100',
           tingkatKeamanan: arsip.tingkatKeamanan || 'Biasa',
-          lokasiPenyimpanan: arsip.lokasiPenyimpanan || 'Google Drive Arsip Digital',
+          lokasiPenyimpanan: isPrivilegedDriveRole
+            ? arsip.lokasiPenyimpanan || 'Google Drive Arsip Digital'
+            : 'Arsip Digital BPS',
           driveFileId: realDriveId,
-          driveUrl: realDriveId ? getDriveFileUrl(realDriveId, config.googleDriveFolderId) : undefined,
-          driveFolderPath: arsip.driveFolderPath || driveFile?.folderPath,
+          driveUrl:
+            isPrivilegedDriveRole && realDriveId
+              ? getDriveFileUrl(realDriveId, config.googleDriveFolderId)
+              : undefined,
+          driveFolderPath: isPrivilegedDriveRole
+            ? arsip.driveFolderPath || driveFile?.folderPath
+            : undefined,
         },
       });
     });
+    }
 
-    // Tambahkan file Google Drive Arsip yang berdiri sendiri agar tetap tampil di Arsip Digital
-    driveFilesList.forEach((file, idx) => {
+    // Tambahkan file Google Drive Arsip yang berdiri sendiri HANYA untuk ADMIN & ARSIPARIS
+    activeDriveFiles.forEach((file, idx) => {
       if (matchedDriveIndices.has(idx)) return;
       const cleanedTitle = file.fileName.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
       const dateDisplay = file.updatedAt || '';
@@ -1325,7 +1348,7 @@ export default function App() {
       mergedNaskahForArsipView: enrichedList,
       totalArsipCount: archivedCount,
     };
-  }, [visibleNaskahList, arsipSheetList, driveFilesList, config.kodeUnit, config.googleDriveFolderId]);
+  }, [visibleNaskahList, arsipSheetList, driveFilesList, config.kodeUnit, config.googleDriveFolderId, isPrivilegedDriveRole, currentUser?.role]);
 
   const visibleNaskahIdSet = useMemo(
     () => new Set(visibleNaskahList.map((n) => n.id)),
@@ -2011,11 +2034,11 @@ export default function App() {
 
     if (!sheetSuccess) {
       showToast(
-        `⚠ Naskah ${naskah.nomorRegistrasi} dihapus lokal, namun penghapusan di Google Spreadsheet belum berhasil.`
+        `⚠ Naskah ${naskah.nomorRegistrasi} dihapus lokal, namun penghapusan di Database belum berhasil.`
       );
     } else if (!driveRes.success && driveFileIds.length > 0) {
       showToast(
-        `⚠ Naskah dihapus dari spreadsheet, namun pembersihan file Google Drive terkendala: ${driveRes.error || 'Periksa izin folder Drive'}`
+        `⚠ Naskah dihapus dari database, namun pembersihan file Google Drive terkendala: ${driveRes.error || 'Periksa izin folder Drive'}`
       );
     } else {
       showToast(
@@ -2168,7 +2191,7 @@ export default function App() {
 
     if (!driveRes.success && driveFileIds.length > 0) {
       showToast(
-        `⚠ Arsip dihapus dari spreadsheet, namun pembersihan file Google Drive terkendala: ${driveRes.error || 'Periksa izin folder Drive'}`
+        `⚠ Arsip dihapus dari database, namun pembersihan file Google Drive terkendala: ${driveRes.error || 'Periksa izin folder Drive'}`
       );
     } else {
       showToast(
@@ -2318,7 +2341,7 @@ export default function App() {
           `✔ Sinkronisasi berhasil! ${res.suratList?.length ?? 0} surat, ${res.naskahList?.length ?? 0} naskah (${archivedSyncedCount} arsip) & ${res.userList?.length ?? 0} akun diperbarui.`
         );
       } else {
-        showToast(`✕ Sinkronisasi gagal: ${res.error || 'Respon spreadsheet tidak valid'}`);
+        showToast(`✕ Sinkronisasi gagal: ${res.error || 'Respon database tidak valid'}`);
       }
     } catch (err: any) {
       showToast(`✕ Kesalahan sinkronisasi: ${err.message || 'Gagal tersambung'}`);
@@ -2338,9 +2361,9 @@ export default function App() {
       if (res.success && Array.isArray(res.userList) && res.userList.length > 0) {
         setUserList(res.userList);
         saveStoredUserList(res.userList);
-        showToast(`✔ Berhasil menyinkronkan ${res.userList.length} akun pengguna dari spreadsheet.`);
+        showToast(`✔ Berhasil menyinkronkan ${res.userList.length} akun pengguna dari database.`);
       } else {
-        showToast('ℹ Tidak ada pembaruan akun tambahan dari spreadsheet.');
+        showToast('ℹ Tidak ada pembaruan akun tambahan dari database.');
       }
     } catch (err: any) {
       showToast(`✕ Gagal memuat pengguna: ${err.message || 'Error jaringan'}`);
@@ -2386,18 +2409,18 @@ export default function App() {
       if (config.appsScriptUrl) {
         const res = await syncSaveUser(userToSave, config);
         if (res.success) {
-          showToast(`✔ Akun "${userToSave.nama}" berhasil disimpan ke Google Spreadsheet.`);
+          showToast(`✔ Akun "${userToSave.nama}" berhasil disimpan ke Database.`);
           return true;
         }
         showToast(
-          `⚠ Akun "${userToSave.nama}" disimpan lokal, namun sinkronisasi Spreadsheet gagal: ${res.error || 'Respon ditolak'}`
+          `⚠ Akun "${userToSave.nama}" disimpan lokal, namun sinkronisasi Database gagal: ${res.error || 'Respon ditolak'}`
         );
         return true;
       }
       showToast(`✔ Akun "${userToSave.nama}" disimpan.`);
       return true;
     } catch {
-      showToast(`⚠ Akun "${userToSave.nama}" disimpan lokal (Spreadsheet sedang offline).`);
+      showToast(`⚠ Akun "${userToSave.nama}" disimpan lokal (Database sedang offline).`);
       return true;
     }
   };
@@ -2428,18 +2451,18 @@ export default function App() {
       if (config.appsScriptUrl) {
         const res = await syncDeleteUser(userId, username, config);
         if (res.success) {
-          showToast(`✔ Akun "${username}" berhasil dihapus dari Google Spreadsheet.`);
+          showToast(`✔ Akun "${username}" berhasil dihapus dari Database.`);
           return true;
         }
         showToast(
-          `⚠ Akun "${username}" dihapus lokal, namun sinkronisasi Spreadsheet gagal: ${res.error || 'Respon ditolak'}`
+          `⚠ Akun "${username}" dihapus lokal, namun sinkronisasi Database gagal: ${res.error || 'Respon ditolak'}`
         );
         return true;
       }
       showToast(`✔ Akun "${username}" telah dihapus.`);
       return true;
     } catch {
-      showToast(`⚠ Akun "${username}" dihapus lokal (Spreadsheet sedang offline).`);
+      showToast(`⚠ Akun "${username}" dihapus lokal (Database sedang offline).`);
       return true;
     }
   };
@@ -2512,7 +2535,7 @@ export default function App() {
         );
       } else if (outcome.offlineFallback) {
         showToast(
-          `⚠ Nomor ${outcome.result.data.nomorSuratLengkap} tersimpan lokal (sinkronisasi Spreadsheet tertunda).`
+          `⚠ Nomor ${outcome.result.data.nomorSuratLengkap} tersimpan lokal (sinkronisasi Database tertunda).`
         );
       } else {
         showToast(`✔ Nomor surat ${outcome.result.data.nomorSuratLengkap} berhasil diterbitkan!`);
@@ -2586,12 +2609,12 @@ export default function App() {
         );
         lastConfigMutationAtRef.current = Date.now();
         if (res.success) {
-          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Sheet Pengaturan Google Spreadsheet!');
+          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Sheet Pengaturan Database!');
         } else {
           showToast(`⚠ Pengaturan lokal tersimpan, namun sync ke Sheet gagal: ${res.error || 'Respon ditolak'}`);
         }
       } catch (err: any) {
-        showToast(`⚠ Disimpan lokal (Spreadsheet offline: ${err.message || 'Gagal tersambung'})`);
+        showToast(`⚠ Disimpan lokal (Database offline: ${err.message || 'Gagal tersambung'})`);
       }
     }
 
@@ -2629,14 +2652,14 @@ export default function App() {
         );
         lastReferensiMutationAtRef.current = Date.now();
         if (!res.success) {
-          const errMsg = res.error || 'Gagal menyimpan data ke sheet ReferensiPedoman Google Spreadsheet.';
-          showToast(`✕ Sinkronisasi Spreadsheet gagal: ${errMsg}`);
+          const errMsg = res.error || 'Gagal menyimpan data ke sheet ReferensiPedoman Database.';
+          showToast(`✕ Sinkronisasi Database gagal: ${errMsg}`);
           return { success: false, error: errMsg };
         }
       } catch (err: any) {
         lastReferensiMutationAtRef.current = Date.now();
-        const errMsg = err?.message || 'Gagal menghubungi Google Spreadsheet.';
-        showToast(`✕ Sinkronisasi Spreadsheet gagal: ${errMsg}`);
+        const errMsg = err?.message || 'Gagal menghubungi Database.';
+        showToast(`✕ Sinkronisasi Database gagal: ${errMsg}`);
         return { success: false, error: errMsg };
       }
     }
@@ -2878,8 +2901,8 @@ export default function App() {
         {isTabPermitted && activeTab === 'arsip' && (
           <ArsipDigitalView
             naskahList={mergedNaskahForArsipView}
-            arsipSheetRecords={arsipSheetList}
-            driveFiles={driveFilesList}
+            arsipSheetRecords={isPrivilegedDriveRole ? arsipSheetList : []}
+            driveFiles={isPrivilegedDriveRole ? driveFilesList : []}
             currentUser={currentUser}
             config={config}
             onUpdateArsip={handleUpdateArsip}
@@ -2976,7 +2999,7 @@ export default function App() {
               </div>
 
               <div className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
-                Spreadsheet: <strong>Keluar26</strong> · Unit: <strong>{config.kodeUnit || '6100'}0</strong>
+                Database: <strong>Keluar26</strong> · Unit: <strong>{config.kodeUnit || '6100'}0</strong>
               </div>
             </div>
 

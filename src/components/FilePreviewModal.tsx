@@ -19,6 +19,7 @@ import { DocxExtractedContent, extractDocumentPreviewFromDataUrl } from '../util
 interface FilePreviewModalProps {
   file: DirectFileInput | null;
   rootFolderId?: string;
+  allowExternalDriveAccess?: boolean;
   onClose: () => void;
   onToast?: (msg: string) => void;
 }
@@ -26,6 +27,7 @@ interface FilePreviewModalProps {
 export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   file,
   rootFolderId,
+  allowExternalDriveAccess = true,
   onClose,
   onToast,
 }) => {
@@ -33,9 +35,23 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   const [docPreview, setDocPreview] = useState<DocxExtractedContent | null>(null);
   const [isLoadingDoc, setIsLoadingDoc] = useState(false);
 
-  const access = useMemo(
+  const rawAccess = useMemo(
     () => resolveDirectFileAccess(file, rootFolderId),
     [file, rootFolderId]
+  );
+  const access = useMemo(
+    () =>
+      allowExternalDriveAccess
+        ? rawAccess
+        : {
+            ...rawAccess,
+            fileId: null,
+            viewUrl: null,
+            previewUrl: null,
+            downloadUrl: null,
+            hasAnyAccess: Boolean(rawAccess.hasDataUrl || rawAccess.hasHtmlContent),
+          },
+    [rawAccess, allowExternalDriveAccess]
   );
 
   const dataUrlMimeMatch = (file?.dataUrl || '').match(/^data:([^;,]+)/i);
@@ -177,8 +193,8 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-[70] flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl w-full max-w-5xl h-[88vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900">
+    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-[2px] z-[70] flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-white rounded-xl w-full max-w-5xl h-[88vh] shadow-lg border border-slate-200 flex flex-col overflow-hidden text-slate-900">
         {/* Header Modal */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -191,13 +207,13 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               </h3>
               <div className="text-[11px] text-slate-500 font-mono-tabular flex items-center gap-2 flex-wrap">
                 {file.size && file.size > 0 ? <span>{(file.size / 1024).toFixed(1)} KB</span> : null}
-                {access.fileId && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-sans font-semibold text-[10px]">
+                {allowExternalDriveAccess && access.fileId && (
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-sans font-semibold text-[11px]">
                     Google Drive
                   </span>
                 )}
                 {!access.fileId && access.hasDataUrl && (
-                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#0f4c82] border border-blue-200 font-sans font-semibold text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#0f4c82] border border-blue-200 font-sans font-semibold text-[11px]">
                     Pratinjau Berkas Lokal
                   </span>
                 )}
@@ -219,7 +235,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               </a>
             )}
 
-            {access.hasAnyAccess && !file.htmlContent && (
+            {access.hasAnyAccess && !file.htmlContent && (allowExternalDriveAccess || access.hasDataUrl) && (
               <button
                 type="button"
                 onClick={handleDownload}
@@ -259,9 +275,13 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
           {!access.hasAnyAccess ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
               <AlertCircle className="w-12 h-12 text-amber-500 mb-3" />
-              <h4 className="text-sm font-bold text-slate-800">Berkas Belum Tersedia untuk Dibuka</h4>
+              <h4 className="text-sm font-bold text-slate-800">
+                {allowExternalDriveAccess ? 'Berkas Belum Tersedia untuk Dibuka' : 'Akses Berkas Internal Dibatasi'}
+              </h4>
               <p className="text-xs text-slate-500 mt-1 max-w-md leading-relaxed">
-                File ID Google Drive maupun data berkas lokal belum tersedia untuk dokumen ini. Pastikan Web App Google Apps Script terbaru sudah di-deploy atau unggah ulang dokumen.
+                {allowExternalDriveAccess
+                  ? 'File ID Google Drive maupun data berkas lokal belum tersedia untuk dokumen ini. Pastikan Web App Google Apps Script terbaru sudah di-deploy atau unggah ulang dokumen.'
+                  : 'Anda hanya dapat melihat informasi metadata arsip sesuai kewenangan akun Anda. Hubungi Administrator atau Arsiparis jika membutuhkan salinan dokumen.'}
               </p>
             </div>
           ) : fileCategory === 'pdf' && blobUrl ? (

@@ -64,7 +64,8 @@ function doGet(e) {
   }
 
   if (action === "getConfig") {
-    return ContentService.createTextOutput(JSON.stringify(getConfigData(targetSsId)))
+    const reqRoleCfg = String((e && e.parameter && e.parameter.requesterRole) || "").trim().toUpperCase();
+    return ContentService.createTextOutput(JSON.stringify(getConfigDataForRequester_(targetSsId, reqRoleCfg)))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -74,6 +75,11 @@ function doGet(e) {
   }
 
   if (action === "getLogs" || action === "getActivityLogs") {
+    const reqRoleLog = String((e && e.parameter && e.parameter.requesterRole) || "").trim().toUpperCase();
+    if (!isPrivilegedArchiveRole_(reqRoleLog)) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, logs: [], error: "Akses ditolak: Anda tidak memiliki kewenangan melihat log aktivitas sistem." }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     return ContentService.createTextOutput(JSON.stringify(getActivityLogs(targetSsId)))
       .setMimeType(ContentService.MimeType.JSON);
   }
@@ -85,12 +91,27 @@ function doGet(e) {
   }
   
   if (action === "getDriveFiles") {
+    const reqRoleDrive = String((e && e.parameter && e.parameter.requesterRole) || "").trim().toUpperCase();
+    if (!isPrivilegedArchiveRole_(reqRoleDrive)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        files: [],
+        error: "Akses ditolak: Anda tidak memiliki kewenangan mengakses tautan atau daftar berkas Google Drive internal."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
     const folderId = (e && e.parameter && e.parameter.rootFolderId) || "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S";
     return ContentService.createTextOutput(JSON.stringify(getDriveArchiveFiles(folderId)))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === "setupDatabase") {
+    const reqRoleSetup = String((e && e.parameter && e.parameter.requesterRole) || "").trim().toUpperCase();
+    if (!isAdminRole_(reqRoleSetup)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        error: "Akses ditolak: Hanya Administrator yang berwenang melakukan inisialisasi database."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
     const res = setupDatabase(targetSsId);
     return ContentService.createTextOutput(JSON.stringify(res))
       .setMimeType(ContentService.MimeType.JSON);
@@ -129,6 +150,13 @@ function doPost(e) {
 
     const action = payload.action || "";
     const targetSsId = payload.spreadsheetId || SPREADSHEET_ID;
+    const reqRole = String(payload.requesterRole || "").trim().toUpperCase();
+    const denyRole = function(msg) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        error: msg || "Akses ditolak: Anda tidak memiliki kewenangan untuk tindakan ini."
+      })).setMimeType(ContentService.MimeType.JSON);
+    };
 
     // 0. Sinkronisasi Data Realtime & Baca Data (Mendukung fallback POST jika GET di Vercel terkena CORS/redirect)
     if (action === "getAllData" || action === "getData") {
@@ -144,25 +172,34 @@ function doPost(e) {
     }
 
     if (action === "getConfig") {
-      const res = getConfigData(targetSsId);
+      const res = getConfigDataForRequester_(targetSsId, reqRole);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "getLogs" || action === "getActivityLogs") {
+      if (!isPrivilegedArchiveRole_(reqRole)) {
+        return denyRole("Akses ditolak: Anda tidak memiliki kewenangan melihat log aktivitas sistem.");
+      }
       const res = getActivityLogs(targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "getDriveFiles") {
+      if (!isPrivilegedArchiveRole_(reqRole)) {
+        return denyRole("Akses ditolak: Anda tidak memiliki kewenangan mengakses tautan atau berkas Google Drive internal.");
+      }
       const res = getDriveArchiveFiles(payload.rootFolderId || "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S");
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 1. Inisialisasi Database
+    // 1. Inisialisasi Database (Admin saja)
     if (action === "setupDatabase") {
+      if (!isAdminRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator yang berwenang melakukan inisialisasi database.");
+      }
       const res = setupDatabase(targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -170,18 +207,21 @@ function doPost(e) {
 
     // 2. Surat Keluar (Submit Baru / Update / Hapus)
     if (action === "submitSurat") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
       const res = submitSurat(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "updateSurat") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
       const res = recordSuratKeluar(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteSurat") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
       const res = deleteSuratKeluar(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -189,38 +229,54 @@ function doPost(e) {
 
     // 3. Naskah Dinas (Tambah / Ubah / Hapus)
     if (action === "saveNaskah" || action === "updateNaskah") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
       const res = recordNaskahDinas(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteNaskah") {
+      if (!reqRole || reqRole === "VIEWER" || reqRole.indexOf("VERIFIKATOR_") === 0) {
+        return denyRole("Akses ditolak: Anda tidak memiliki kewenangan menghapus naskah dinas.");
+      }
       const res = deleteNaskahDinas(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 4. Arsip Digital (Ubah / Hapus)
+    // 4. Arsip Digital (Ubah / Hapus - Admin & Arsiparis saja)
     if (action === "updateArsip") {
+      if (!isPrivilegedArchiveRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator dan Arsiparis yang berwenang memperbarui arsip.");
+      }
       const res = updateArsipDigital(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteArsip") {
+      if (!isPrivilegedArchiveRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator dan Arsiparis yang berwenang menghapus arsip.");
+      }
       const res = deleteArsipDigital(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 5. Pengguna & Autentikasi (Tambah / Ubah / Hapus)
+    // 5. Pengguna & Autentikasi (Tambah / Ubah / Hapus - Admin saja)
     if (action === "saveUser" || action === "updateUser") {
+      if (!isAdminRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator yang berwenang mengelola akun pengguna.");
+      }
       const res = recordUser(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteUser") {
+      if (!isAdminRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator yang berwenang menghapus akun pengguna.");
+      }
       const res = deleteUserRecord(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -228,37 +284,43 @@ function doPost(e) {
 
     // 6. Google Drive Storage Otomatis (Hierarki: Tahun > Tim Kerja > Bulan > Draft / Arsip)
     if (action === "uploadDraftToDrive") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer tidak dapat mengunggah berkas.");
       const res = handleUploadDraftDrive(payload.data || payload);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "archiveFinalToDrive") {
+      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer tidak dapat mengunggah arsip.");
       const res = handleArchiveFinalDrive(payload.data || payload);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "uploadReferensiToDrive") {
+      if (!isAdminRole_(reqRole)) return denyRole("Akses ditolak: Hanya Administrator yang berwenang mengelola berkas referensi.");
       const res = handleUploadReferensiDrive(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "renameReferensiDriveFile") {
+      if (!isAdminRole_(reqRole)) return denyRole("Akses ditolak: Hanya Administrator yang berwenang mengelola berkas referensi.");
       const res = handleRenameReferensiDriveFile(payload.data || payload);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteReferensiDriveFile") {
+      if (!isAdminRole_(reqRole)) return denyRole("Akses ditolak: Hanya Administrator yang berwenang menghapus berkas referensi.");
       const res = handleDeleteReferensiDriveFile(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 7. Pengaturan Sistem & Referensi Pedoman Berbasis Spreadsheet
+    // 7. Pengaturan Sistem & Referensi Pedoman Berbasis Database
     if (action === "saveConfig" || action === "updateConfig") {
+      if (!isAdminRole_(reqRole)) return denyRole("Akses ditolak: Hanya Administrator yang berwenang mengubah pengaturan sistem.");
       const res = saveConfigData(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -271,6 +333,7 @@ function doPost(e) {
     }
 
     if (action === "saveReferensiPedoman") {
+      if (!isAdminRole_(reqRole)) return denyRole("Akses ditolak: Hanya Administrator yang berwenang mengubah Referensi & Pedoman.");
       const res = saveReferensiPedoman(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -278,6 +341,9 @@ function doPost(e) {
 
     // 8. Penghapusan Berkas Google Drive Terintegrasi
     if (action === "deleteDriveFiles") {
+      if (!isPrivilegedArchiveRole_(reqRole) && reqRole !== "KONSEPTOR") {
+        return denyRole("Akses ditolak: Anda tidak memiliki kewenangan menghapus berkas Google Drive.");
+      }
       const res = handleDeleteDriveFiles(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -356,33 +422,94 @@ function getNamaBulan(dateObj) {
 }
 
 /**
- * Cek Duplikasi Nomor Urut
+ * Ekstraksi tahun 4 digit dari baris register surat (Nomor Surat Lengkap / Tanggal Surat / Waktu Input)
  */
-function isDuplicate(nomorUrut, customSheet) {
-  const sheet = customSheet || initSheet();
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return false;
-  const data = sheet.getRange(2, 3, lastRow - 1, 1).getValues(); // Kolom C = Nomor Urut
-  return data.some(r => Number(r[0]) === Number(nomorUrut));
+function extractYearFromSuratRow_(nomorSuratLengkap, tanggalSurat, waktuInput) {
+  const noStr = String(nomorSuratLengkap || "").trim();
+  const noMatch = noStr.match(/\\/(20\\d{2})$/);
+  if (noMatch) return parseInt(noMatch[1], 10);
+
+  const candidates = [tanggalSurat, waktuInput];
+  for (let i = 0; i < candidates.length; i++) {
+    const val = candidates[i];
+    if (!val) continue;
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return val.getFullYear();
+    }
+    const str = String(val).trim();
+    const dmy = str.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](20\\d{2})/);
+    if (dmy) return parseInt(dmy[3], 10);
+    const ymd = str.match(/^(20\\d{2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{1,2})/);
+    if (ymd) return parseInt(ymd[1], 10);
+    const yr = str.match(/\\b(20\\d{2})\\b/);
+    if (yr) return parseInt(yr[1], 10);
+  }
+  return null;
 }
 
 /**
- * Dapatkan Nomor Urut Baru Berikutnya
+ * Nomor awal per tahun: 2026 ke bawah tetap NOMOR_BARU_MULAI_DARI (367), mulai 2027 kembali ke 1
  */
-function getNextNomorBaru(customSheet) {
+function getStartNomorForYear_(year) {
+  return Number(year) >= 2027 ? 1 : NOMOR_BARU_MULAI_DARI;
+}
+
+/**
+ * Helper parsing tahun dari input tanggalSurat (yyyy-MM-dd atau dd/MM/yyyy)
+ */
+function parseTahunInput_(tanggalSurat, fallbackYear) {
+  if (!tanggalSurat) return fallbackYear;
+  const str = String(tanggalSurat).trim();
+  const ymd = str.match(/^(20\\d{2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{1,2})/);
+  if (ymd) return parseInt(ymd[1], 10);
+  const dmy = str.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](20\\d{2})/);
+  if (dmy) return parseInt(dmy[3], 10);
+  return fallbackYear;
+}
+
+/**
+ * Cek Duplikasi Nomor Urut (terpisah per tahun apabila targetYear diberikan)
+ */
+function isDuplicate(nomorUrut, customSheet, targetYear) {
   const sheet = customSheet || initSheet();
   const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return false;
+  const data = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
+  return data.some(function(r) {
+    if (Number(r[2]) !== Number(nomorUrut)) return false;
+    if (targetYear !== undefined && targetYear !== null) {
+      const rowYear = extractYearFromSuratRow_(r[0], r[6], r[10]);
+      if (rowYear !== null && rowYear !== Number(targetYear)) return false;
+      if (rowYear === null && Number(targetYear) >= 2027) return false;
+    }
+    return true;
+  });
+}
 
-  if (lastRow <= 1) return NOMOR_BARU_MULAI_DARI;
+/**
+ * Dapatkan Nomor Urut Baru Berikutnya (terpisah per tahun; Tahun 2027 mulai dari 1)
+ */
+function getNextNomorBaru(customSheet, targetYear) {
+  const sheet = customSheet || initSheet();
+  const year = targetYear ? Number(targetYear) : new Date().getFullYear();
+  const startFrom = getStartNomorForYear_(year);
+  const lastRow = sheet.getLastRow();
 
-  const data = sheet.getRange(2, 3, lastRow - 1, 1).getValues(); // Kolom C
+  if (lastRow <= 1) return startFrom;
+
+  const data = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
   const nomorList = data
-    .map(r => Number(r[0]))
-    .filter(n => n >= NOMOR_BARU_MULAI_DARI);
+    .filter(function(r) {
+      const rowYear = extractYearFromSuratRow_(r[0], r[6], r[10]);
+      if (rowYear !== null) return rowYear === year;
+      return year < 2027;
+    })
+    .map(function(r) { return Number(r[2]); })
+    .filter(function(n) { return !isNaN(n) && n >= startFrom; });
 
-  if (nomorList.length === 0) return NOMOR_BARU_MULAI_DARI;
+  if (nomorList.length === 0) return startFrom;
 
-  return Math.max(...nomorList) + 1;
+  return Math.max.apply(null, nomorList) + 1;
 }
 
 /**
@@ -600,7 +727,7 @@ function submitSurat(data, customSs) {
       const waktuSekarang = Utilities.formatDate(new Date(), tz, "dd/MM/yyyy HH:mm:ss");
 
       const tglObj  = new Date();
-      const tahun   = tglObj.getFullYear();
+      let tahun     = parseTahunInput_(data.tanggalSurat, tglObj.getFullYear());
       const namaBulan = getNamaBulan(tglObj);
       const kodeUnitAktif = String(data.kodeUnit || KODE_UNIT || "6100");
       const enableMonday = data.enableMondayRule !== false;
@@ -614,19 +741,36 @@ function submitSurat(data, customSs) {
       let wasMondayPlaceholderCreated = false;
       let mondayPlaceholderNomor = null;
 
-      // 1. MODE ISI NOMOR KOSONG (Klaim Placeholder dengan Verifikasi Status Atomik)
+      // 1. MODE ISI NOMOR KOSONG (Klaim Placeholder dengan Verifikasi Status Atomik + Tahun)
       if (data.isKosongMode && data.nomorUrutKosong) {
         nomorUrut = Number(data.nomorUrutKosong);
+        const requestedYear = data.nomorSuratLengkap
+          ? extractYearFromSuratRow_(data.nomorSuratLengkap, data.tanggalSurat, "")
+          : parseTahunInput_(data.tanggalSurat, null);
 
         const lastRow = sheet.getLastRow();
         let rowStatus = "";
         if (lastRow > 1) {
           const rows = sheet.getRange(2, 1, lastRow - 1, 12).getValues();
           for (let i = 0; i < rows.length; i++) {
-            if (Number(rows[i][2]) === nomorUrut) {
-              targetRow = i + 2;
-              rowStatus = String(rows[i][11] || "").trim().toUpperCase();
-              break;
+            if (Number(rows[i][2]) !== nomorUrut) continue;
+            const rowYear = extractYearFromSuratRow_(rows[i][0], rows[i][6], rows[i][10]);
+            if (requestedYear !== null && rowYear !== null && rowYear !== requestedYear) continue;
+            targetRow = i + 2;
+            rowStatus = String(rows[i][11] || "").trim().toUpperCase();
+            if (rowYear !== null) tahun = rowYear;
+            break;
+          }
+          // Fallback bila tidak ditemukan dengan filter tahun
+          if (!targetRow) {
+            for (let i = 0; i < rows.length; i++) {
+              if (Number(rows[i][2]) === nomorUrut) {
+                targetRow = i + 2;
+                rowStatus = String(rows[i][11] || "").trim().toUpperCase();
+                const rowYear = extractYearFromSuratRow_(rows[i][0], rows[i][6], rows[i][10]);
+                if (rowYear !== null) tahun = rowYear;
+                break;
+              }
             }
           }
         }
@@ -636,7 +780,7 @@ function submitSurat(data, customSs) {
             success: false,
             conflict: true,
             occupiedNomor: nomorUrut,
-            error: "Slot nomor kosong #" + nomorUrut + " tidak ditemukan di sheet Keluar26."
+            error: "Slot nomor kosong #" + nomorUrut + " tidak ditemukan di database Keluar26."
           };
         }
 
@@ -649,12 +793,12 @@ function submitSurat(data, customSs) {
           };
         }
 
-      // 2. MODE BARU (Pengajuan Normal / Aturan Senin + Deteksi Tabrakan Nomor Urut)
+      // 2. MODE BARU (Pengajuan Normal / Aturan Senin + Deteksi Tabrakan Nomor Urut per Tahun)
       } else {
-        nomorUrut = getNextNomorBaru(sheet);
+        nomorUrut = getNextNomorBaru(sheet, tahun);
 
         if (enableMonday && isHariSenin() && isOrangPertamaHariIni(sheet)) {
-          if (!isDuplicate(nomorUrut, sheet)) {
+          if (!isDuplicate(nomorUrut, sheet, tahun)) {
             const nomorSuratKosong = "-" + nomorUrut + "/" + kodeUnitAktif + "//" + tahun;
             sheet.appendRow([
               nomorSuratKosong, "", nomorUrut, "",
@@ -666,18 +810,18 @@ function submitSurat(data, customSs) {
           nomorUrut = nomorUrut + 1;
         }
 
-        while (isDuplicate(nomorUrut, sheet)) {
+        while (isDuplicate(nomorUrut, sheet, tahun)) {
           nomorUrut++;
         }
 
         const expectedNomor = Number(data.expectedNomorUrut || 0);
-        if (expectedNomor > 0 && (expectedNomor !== nomorUrut || isDuplicate(expectedNomor, sheet))) {
+        if (expectedNomor > 0 && (expectedNomor !== nomorUrut || isDuplicate(expectedNomor, sheet, tahun))) {
           return {
             success: false,
             conflict: true,
             occupiedNomor: expectedNomor,
             serverNextNomor: nomorUrut,
-            error: "Nomor urut #" + expectedNomor + " sudah terpakai sesaat sebelum penyimpanan. Nomor tersedia terbaru: #" + nomorUrut + "."
+            error: "Nomor urut #" + expectedNomor + " (" + tahun + ") sudah terpakai sesaat sebelum penyimpanan. Nomor tersedia terbaru: #" + nomorUrut + "."
           };
         }
       }
@@ -769,12 +913,20 @@ function recordSuratKeluar(data, customSs) {
 
     const lastRow = sheet.getLastRow();
     let foundRow = -1;
+    const targetYear = extractYearFromSuratRow_(data.nomorSuratLengkap, data.tanggalSurat, data.waktuInput);
     if (lastRow > 1) {
-      const urutVals = sheet.getRange(2, 3, lastRow - 1, 1).getValues();
-      for (let i = 0; i < urutVals.length; i++) {
-        if (Number(urutVals[i][0]) === Number(data.nomorUrut)) {
+      const existingVals = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
+      for (let i = 0; i < existingVals.length; i++) {
+        if (data.nomorSuratLengkap && String(existingVals[i][0] || "") === String(data.nomorSuratLengkap)) {
           foundRow = i + 2;
           break;
+        }
+        if (Number(existingVals[i][2]) === Number(data.nomorUrut)) {
+          const rowYear = extractYearFromSuratRow_(existingVals[i][0], existingVals[i][6], existingVals[i][10]);
+          if (targetYear === null || rowYear === null || rowYear === targetYear) {
+            foundRow = i + 2;
+            break;
+          }
         }
       }
     }
@@ -801,19 +953,22 @@ function deleteSuratKeluar(data, customSs) {
 
     const targetNomorUrut = Number(data.nomorUrut || 0);
     const targetNomorSurat = String(data.nomorSuratLengkap || "");
+    const targetYear = extractYearFromSuratRow_(targetNomorSurat, data.tanggalSurat, data.waktuInput);
     const lastRow = sheet.getLastRow();
-    const values = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
+    const values = sheet.getRange(2, 1, lastRow - 1, 11).getValues();
 
     for (let i = 0; i < values.length; i++) {
       const noSurat = String(values[i][0]);
       const noUrut = Number(values[i][2]);
-      if ((targetNomorUrut > 0 && noUrut === targetNomorUrut) || (targetNomorSurat && noSurat === targetNomorSurat)) {
+      const rowYear = extractYearFromSuratRow_(noSurat, values[i][6], values[i][10]);
+      const sameYear = targetYear === null || rowYear === null || rowYear === targetYear;
+      if ((targetNomorSurat && noSurat === targetNomorSurat) || (targetNomorUrut > 0 && noUrut === targetNomorUrut && sameYear)) {
         sheet.deleteRow(i + 2);
         SpreadsheetApp.flush();
         return { success: true, deleted: targetNomorSurat || targetNomorUrut };
       }
     }
-    return { success: false, error: "Nomor surat tidak ditemukan di spreadsheet" };
+    return { success: false, error: "Nomor surat tidak ditemukan di database" };
   });
 }
 
@@ -1423,11 +1578,85 @@ function filterNaskahListByRequester_(list, requester, customMapping) {
   return [];
 }
 
+function isAdminRole_(role) {
+  return String(role || "").trim().toUpperCase() === "ADMIN";
+}
+
+function isPrivilegedArchiveRole_(role) {
+  const upper = String(role || "").trim().toUpperCase();
+  return upper === "ADMIN" || upper === "ARSIPARIS";
+}
+
+function stripDriveMetadataFromNaskah_(item, stripDraftToo) {
+  const copy = {};
+  for (const k in item) {
+    if (stripDraftToo && (k === "driveDraftFileId" || k === "driveDraftUrl" || k === "driveDraftFolderId" || k === "driveDraftFolderPath")) {
+      continue;
+    }
+    if (k === "driveDraftFolderPath" || k === "driveDraftFolderId") {
+      continue;
+    }
+    copy[k] = item[k];
+  }
+  if (copy.dokumenFinal && typeof copy.dokumenFinal === "object") {
+    const cleanFinal = {};
+    for (const fk in copy.dokumenFinal) {
+      if (fk === "driveFileId" || fk === "driveUrl" || fk === "driveFolderId" || fk === "driveFolderPath" || fk === "lokasiPenyimpanan" || fk === "dataUrl") {
+        continue;
+      }
+      cleanFinal[fk] = copy.dokumenFinal[fk];
+    }
+    cleanFinal.lokasiPenyimpanan = "Arsip Digital BPS";
+    copy.dokumenFinal = cleanFinal;
+  }
+  if (stripDraftToo && Array.isArray(copy.riwayatVersi)) {
+    copy.riwayatVersi = copy.riwayatVersi.map(function(v) {
+      const vc = {};
+      for (const vk in v) {
+        if (vk === "driveFileId" || vk === "driveUrl" || vk === "dataUrl") continue;
+        vc[vk] = v[vk];
+      }
+      return vc;
+    });
+  }
+  if (stripDraftToo && copy.drafFile && typeof copy.drafFile === "object") {
+    const dc = {};
+    for (const dk in copy.drafFile) {
+      if (dk === "dataUrl") continue;
+      dc[dk] = copy.drafFile[dk];
+    }
+    copy.drafFile = dc;
+  }
+  return copy;
+}
+
+function getConfigDataForRequester_(customSs, reqRole) {
+  const full = getConfigData(customSs);
+  if (isAdminRole_(reqRole)) {
+    return full;
+  }
+  const safeCfg = {};
+  const srcCfg = (full && full.config) || {};
+  for (const k in srcCfg) {
+    if (k === "appsScriptUrl" || k === "googleDriveFolderId") continue;
+    safeCfg[k] = srcCfg[k];
+  }
+  return {
+    success: true,
+    config: safeCfg,
+    items: []
+  };
+}
+
 /**
- * Mengambil Seluruh Data dari Spreadsheet
+ * Mengambil Seluruh Data dari Database
  */
 function getAllData(customSs, requester) {
   const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
+  const reqRole = String((requester && requester.role) || "").trim().toUpperCase();
+  const isAuthenticatedRequester = Boolean(reqRole);
+  const isAdmin = isAdminRole_(reqRole);
+  const isPrivilegedArchive = isPrivilegedArchiveRole_(reqRole);
   
   // Baca Surat Keluar
   const sheetKeluar = ss.getSheetByName(SHEET_KELUAR);
@@ -1443,8 +1672,9 @@ function getAllData(customSs, requester) {
         return;
       }
       if (r[0] || r[2]) {
+        const rowYr = extractYearFromSuratRow_(noLengkap, r[6], r[10]);
         suratList.push({
-          id: "surat-" + (r[2] || i),
+          id: "surat-" + (rowYr || "x") + "-" + (r[2] || i),
           nomorSuratLengkap: noLengkap,
           kodeSurat: String(r[1] || "B"),
           nomorUrut: noUrut,
@@ -1590,57 +1820,135 @@ function getAllData(customSs, requester) {
     } catch (e) {}
   }
 
-  const naskahList = filterNaskahListByRequester_(allNaskahList, requester, customPemetaan);
+  const rawNaskahList = filterNaskahListByRequester_(allNaskahList, requester, customPemetaan);
+  const naskahList = isPrivilegedArchive
+    ? rawNaskahList
+    : rawNaskahList.map(function(item) {
+        return stripDriveMetadataFromNaskah_(item, reqRole === "VIEWER");
+      });
 
-  // Baca Log Aktivitas terkini dari Sheet LogAktivitas
-  const logRes = getActivityLogs(customSs);
+  // Baca Log Aktivitas terkini hanya untuk Admin & Arsiparis (role biasa hanya menerima log non-internal)
+  let filteredLogs = [];
+  if (isAuthenticatedRequester && reqRole !== "VIEWER") {
+    const logRes = getActivityLogs(customSs);
+    filteredLogs = isPrivilegedArchive
+      ? logRes.logs
+      : logRes.logs.filter(function(l) {
+          const akt = String(l.aktivitas || "").toUpperCase();
+          return akt !== "PENGATURAN_UPDATE" && akt !== "HAPUS_DOKUMEN_DRIVE" && akt !== "HAPUS_REFERENSI_DRIVE" && akt !== "UNGGAH_REFERENSI_DRIVE";
+        });
+  }
 
-  // Pindai berkas Arsip pada Google Drive
+  // Pindai berkas Arsip pada Google Drive HANYA untuk ADMIN & ARSIPARIS (cegah kebocoran tautan Drive ke role biasa)
   let driveFiles = [];
-  try {
-    const folderId = (configRes && configRes.config && configRes.config.googleDriveFolderId) || "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S";
-    const driveRes = getDriveArchiveFiles(folderId);
-    if (driveRes && driveRes.success && Array.isArray(driveRes.files)) {
-      driveFiles = driveRes.files;
-    }
-  } catch (e) {}
-
-  // Kaitkan driveFileId & driveUrl langsung ke arsipList jika cocok dengan driveFiles
-  if (driveFiles.length > 0 && arsipList.length > 0) {
-    arsipList.forEach(function(item) {
-      var targetName = String(item.namaFile || "").toLowerCase();
-      var targetNo = String(item.nomorSuratResmi || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      for (var d = 0; d < driveFiles.length; d++) {
-        var df = driveFiles[d];
-        var dfName = String(df.fileName || "").toLowerCase();
-        var dfNorm = dfName.replace(/[^a-z0-9]/g, "");
-        if ((targetName && dfName === targetName) || (targetNo && targetNo.length >= 6 && dfNorm.indexOf(targetNo) !== -1)) {
-          item.driveFileId = df.fileId;
-          item.driveUrl = df.fileUrl;
-          item.driveFolderPath = df.folderPath;
-          break;
-        }
+  if (isPrivilegedArchive) {
+    try {
+      const folderId = (configRes && configRes.config && configRes.config.googleDriveFolderId) || "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S";
+      const driveRes = getDriveArchiveFiles(folderId);
+      if (driveRes && driveRes.success && Array.isArray(driveRes.files)) {
+        driveFiles = driveRes.files;
       }
+    } catch (e) {}
+
+    // Kaitkan driveFileId & driveUrl langsung ke arsipList hanya bagi role berwenang
+    if (driveFiles.length > 0 && arsipList.length > 0) {
+      arsipList.forEach(function(item) {
+        var targetName = String(item.namaFile || "").toLowerCase();
+        var targetNo = String(item.nomorSuratResmi || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        for (var d = 0; d < driveFiles.length; d++) {
+          var df = driveFiles[d];
+          var dfName = String(df.fileName || "").toLowerCase();
+          var dfNorm = dfName.replace(/[^a-z0-9]/g, "");
+          if ((targetName && dfName === targetName) || (targetNo && targetNo.length >= 6 && dfNorm.indexOf(targetNo) !== -1)) {
+            item.driveFileId = df.fileId;
+            item.driveUrl = df.fileUrl;
+            item.driveFolderPath = df.folderPath;
+            break;
+          }
+        }
+      });
+    }
+  }
+
+  // Saring arsipList sesuai kewenangan role & hapus tautan/lokasi internal bagi role biasa
+  let scopedArsipList = arsipList;
+  if (!isPrivilegedArchive && isAuthenticatedRequester) {
+    if (reqRole === "KONSEPTOR" || reqRole.indexOf("VERIFIKATOR_") === 0) {
+      const allowedNomor = {};
+      const allowedReg = {};
+      rawNaskahList.forEach(function(n) {
+        if (n.nomorSuratDipesan) allowedNomor[String(n.nomorSuratDipesan).trim().toLowerCase()] = true;
+        if (n.dokumenFinal && n.dokumenFinal.nomorSuratResmi) {
+          allowedNomor[String(n.dokumenFinal.nomorSuratResmi).trim().toLowerCase()] = true;
+        }
+        if (n.nomorRegistrasi) allowedReg[String(n.nomorRegistrasi).trim().toLowerCase()] = true;
+      });
+      scopedArsipList = arsipList.filter(function(a) {
+        const noKey = String(a.nomorSuratResmi || "").trim().toLowerCase();
+        const regKey = String(a.nomorRegistrasi || "").trim().toLowerCase();
+        return Boolean((noKey && allowedNomor[noKey]) || (regKey && allowedReg[regKey]));
+      });
+    }
+    scopedArsipList = scopedArsipList.map(function(a) {
+      return {
+        nomorSuratResmi: a.nomorSuratResmi,
+        jenisNaskah: a.jenisNaskah,
+        perihal: a.perihal,
+        unitKerja: a.unitKerja,
+        tanggalPenetapan: a.tanggalPenetapan,
+        tipeTandaTangan: a.tipeTandaTangan,
+        pejabatPenandatangan: a.pejabatPenandatangan,
+        namaFile: a.namaFile,
+        tingkatKeamanan: a.tingkatKeamanan,
+        lokasiPenyimpanan: "Arsip Digital BPS",
+        waktuUnggah: a.waktuUnggah
+      };
     });
+  }
+
+  // Saring userList agar hash kata sandi & NIP pegawai lain tidak dikirim ke user non-Admin yang sudah login
+  const safeUserList = (isAuthenticatedRequester && !isAdmin)
+    ? userList.map(function(u) {
+        return {
+          id: u.id,
+          username: u.username,
+          nip: "",
+          nama: u.nama,
+          jabatan: u.jabatan,
+          unitKerja: u.unitKerja,
+          role: u.role,
+          lingkupVerifikasi: u.lingkupVerifikasi,
+          allowedTabs: u.allowedTabs,
+          statusAktif: u.statusAktif
+        };
+      })
+    : userList;
+
+  // Saring configData agar URL internal Apps Script & ID folder Google Drive tidak dikirim ke role biasa
+  const safeConfigData = {};
+  const srcConfigObj = (configRes && configRes.config) || {};
+  for (const ck in srcConfigObj) {
+    if (!isAdmin && (ck === "appsScriptUrl" || ck === "googleDriveFolderId")) {
+      continue;
+    }
+    safeConfigData[ck] = srcConfigObj[ck];
   }
 
   // Baca Referensi & Pedoman dari Sheet Khusus ReferensiPedoman
   const referensiData = getReferensiDataFromSheet_(ss, configRes && configRes.config);
-
-  const isAuthenticatedRequester = Boolean(requester && String(requester.role || "").trim());
 
   return {
     success: true,
     suratList: isAuthenticatedRequester ? suratList : [],
     naskahList: isAuthenticatedRequester ? naskahList : [],
     nextNomorRegistrasi: isAuthenticatedRequester ? nextNomorRegistrasi : "",
-    arsipList: isAuthenticatedRequester ? arsipList : [],
-    driveFiles: isAuthenticatedRequester ? driveFiles : [],
-    userList: userList,
-    configData: configRes.config,
-    configItems: configRes.items,
+    arsipList: isAuthenticatedRequester ? scopedArsipList : [],
+    driveFiles: isPrivilegedArchive ? driveFiles : [],
+    userList: safeUserList,
+    configData: safeConfigData,
+    configItems: isAdmin ? configRes.items : [],
     referensiData: referensiData,
-    activityLogs: isAuthenticatedRequester ? logRes.logs : []
+    activityLogs: filteredLogs
   };
 }
 
@@ -1897,7 +2205,7 @@ function deleteArsipDigital(data, customSs) {
         return { success: true, deleted: targetNo };
       }
     }
-    return { success: false, error: "Arsip tidak ditemukan di spreadsheet" };
+    return { success: false, error: "Arsip tidak ditemukan di database" };
   });
 }
 
@@ -2996,13 +3304,26 @@ export function sanitizeNaskahForSheet(naskah: NaskahDinas): NaskahDinas {
   return compact;
 }
 
+function getStoredRequesterRole(): string {
+  try {
+    const raw = localStorage.getItem('bps_kalbar_active_user_v1');
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    const role = parsed?.user?.role || parsed?.role || '';
+    return String(role || '').trim().toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Mengirim aksi ke Apps Script Web App
  */
 export async function sendAppsScriptAction(
   action: string,
   data: any,
-  config: AppConfig
+  config: AppConfig,
+  requesterRoleOverride?: string
 ): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
     const rawUrl = config.appsScriptUrl;
@@ -3016,18 +3337,19 @@ export async function sendAppsScriptAction(
         ? sanitizeNaskahForSheet(data as NaskahDinas)
         : data;
 
-    const payload = JSON.stringify({
-      action,
-      data: sanitizedData,
-      spreadsheetId: config.spreadsheetId,
-    });
+    const requesterRole = String(requesterRoleOverride || getStoredRequesterRole() || '').trim().toUpperCase();
 
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
       },
-      body: payload,
+      body: JSON.stringify({
+        action,
+        data: sanitizedData,
+        spreadsheetId: config.spreadsheetId,
+        requesterRole,
+      }),
     });
 
     if (!response.ok) {
@@ -3303,7 +3625,7 @@ export async function fetchSpreadsheetData(
           if (json.success) {
             return parseDataResponse(json, discoveredUrl);
           }
-          return { success: false, error: json.error || 'Respon spreadsheet tidak valid.' };
+          return { success: false, error: json.error || 'Respon database tidak valid.' };
         } catch {
           return { success: false, error: 'Respon dari Apps Script bukan format JSON yang valid.' };
         }
@@ -3350,7 +3672,8 @@ export async function fetchSpreadsheetData(
  * Dilengkapi strategi ganda GET + POST fallback
  */
 export async function fetchSpreadsheetConfig(
-  config: AppConfig
+  config: AppConfig,
+  authUser?: UserProfile | null
 ): Promise<{ success: boolean; config?: Partial<AppConfig>; items?: PengaturanItemSpreadsheet[]; error?: string }> {
   const rawUrl = config.appsScriptUrl;
   const ssId = config.spreadsheetId;
@@ -3411,8 +3734,9 @@ export async function fetchSpreadsheetConfig(
 
   const executeConfigFetch = async (targetUrl: string, discoveredUrl?: string) => {
     // Coba GET
+    const reqRoleParam = authUser?.role ? `&requesterRole=${encodeURIComponent(authUser.role)}` : '';
     try {
-      const url = `${targetUrl}?action=getConfig&spreadsheetId=${encodeURIComponent(ssId || '')}&t=${Date.now()}`;
+      const url = `${targetUrl}?action=getConfig&spreadsheetId=${encodeURIComponent(ssId || '')}${reqRoleParam}&t=${Date.now()}`;
       const res = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-cache' });
       if (res.ok) {
         const json = await res.json();
@@ -3427,7 +3751,12 @@ export async function fetchSpreadsheetConfig(
       const res = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'getConfig', spreadsheetId: ssId, t: Date.now() }),
+        body: JSON.stringify({
+          action: 'getConfig',
+          spreadsheetId: ssId,
+          ...(authUser?.role ? { requesterRole: authUser.role } : {}),
+          t: Date.now(),
+        }),
       });
       if (res.ok) {
         const text = await res.text();
@@ -3441,7 +3770,7 @@ export async function fetchSpreadsheetConfig(
       return { success: false, error: formatFetchErrorMessage(err, targetUrl) };
     }
 
-    return { success: false, error: 'Gagal mengambil konfigurasi dari Spreadsheet' };
+    return { success: false, error: 'Gagal mengambil konfigurasi dari Database' };
   };
 
   if (cleanUrl) {

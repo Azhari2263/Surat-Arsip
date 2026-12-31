@@ -252,7 +252,7 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
           </div>
           <div className="mt-2.5">
             <div className="text-2xl xl:text-3xl font-black text-slate-900 font-mono-tabular leading-tight">{countTotal}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">Database Spreadsheet</div>
+            <div className="text-[11px] text-slate-400 mt-0.5 truncate">Database</div>
           </div>
         </div>
 
@@ -534,7 +534,7 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
                   </div>
                   <h4 className="text-xs font-bold text-teal-950 mt-1">Unggah Final & Arsip Google Drive</h4>
                   <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                    Softcopy PDF naskah resmi yang sah diunggah otomatis ke Google Drive & terdaftar pada lembar ArsipDigital spreadsheet.
+                    Softcopy PDF naskah resmi yang sah diunggah otomatis ke penyimpanan arsip & terdaftar pada lembar ArsipDigital database.
                   </p>
                 </div>
                 <div className="mt-3 pt-2 border-t border-teal-200 text-[10px] text-teal-800 font-bold">
@@ -577,7 +577,7 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
               <div className="max-w-md mx-auto">
                 <h4 className="text-sm font-bold text-slate-800">Belum Ada Data Pengajuan untuk Akun Ini</h4>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Data naskah dinas bersumber langsung dari Google Spreadsheet sheet NaskahDinas sesuai hak akses akun Anda.
+                  Data naskah dinas bersumber langsung dari Database sheet NaskahDinas sesuai hak akses akun Anda.
                 </p>
               </div>
             </div>

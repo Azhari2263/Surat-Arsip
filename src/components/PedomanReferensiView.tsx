@@ -437,7 +437,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
         setTplError(
           tplUploadFile
             ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Sheet ReferensiPedoman gagal: ${saveRes.error || 'Terjadi kesalahan'}`
-            : (saveRes.error || 'Gagal menyimpan perubahan ke database Spreadsheet.')
+            : (saveRes.error || 'Gagal menyimpan perubahan ke Database.')
         );
         setIsSavingTemplate(false);
         return;
@@ -715,7 +715,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
         setHukumError(
           hukumUploadFile
             ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Sheet ReferensiPedoman gagal: ${saveRes.error || 'Terjadi kesalahan'}`
-            : (saveRes.error || 'Gagal menyimpan perubahan ke database Spreadsheet.')
+            : (saveRes.error || 'Gagal menyimpan perubahan ke Database.')
         );
         setIsSavingHukum(false);
         return;
@@ -1079,7 +1079,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200/90 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-start gap-3.5 min-w-0 flex-1">
           <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-100 text-[#0f4c82] flex items-center justify-center shrink-0 mt-0.5">
             <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1096,16 +1096,16 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
         {isAdmin && (
           <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] font-bold text-[#0f4c82] flex items-center gap-1.5 shrink-0 self-start lg:self-center">
             <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>Mode Kelola Admin Aktif (Drive & Spreadsheet Tersinkron)</span>
+            <span>Mode Kelola Admin Aktif (Drive & Database Tersinkron)</span>
           </div>
         )}
       </div>
 
       {/* Sub Tabs Navigation */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveSubTab('template')}
-          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
             activeSubTab === 'template'
               ? 'bg-[#0f4c82] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
@@ -1117,7 +1117,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
         <button
           onClick={() => setActiveSubTab('format')}
-          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
             activeSubTab === 'format'
               ? 'bg-[#0f4c82] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
@@ -1129,7 +1129,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
         <button
           onClick={() => setActiveSubTab('hukum')}
-          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
             activeSubTab === 'hukum'
               ? 'bg-[#0f4c82] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
@@ -1141,7 +1141,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
         <button
           onClick={() => setActiveSubTab('klasifikasi')}
-          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+          className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
             activeSubTab === 'klasifikasi'
               ? 'bg-[#0f4c82] text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
@@ -1175,7 +1175,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
           </div>
 
           {templates.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
               Belum ada template naskah dinas yang tersedia.
             </div>
           ) : (
@@ -1186,17 +1186,17 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
                 return (
                   <div
                     key={tpl.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                    className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-colors flex flex-col justify-between gap-4"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-[#0f4c82]">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-[#0f4c82]">
                             {tpl.jenis}
                           </span>
                           {hasUploadedFile && (
                             <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
                               title={tpl.namaFile || tpl.judul}
                             >
                               Drive: Template
@@ -1249,7 +1249,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
                       {tpl.struktur && tpl.struktur.length > 0 && (
                         <div className="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1.5">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                             Struktur Pokok Naskah:
                           </span>
                           <ul className="text-[11px] text-slate-600 space-y-1 list-disc list-inside">
@@ -1276,7 +1276,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenTemplateFile(tpl)}
-                        className="py-2.5 px-3.5 rounded-xl font-bold text-xs border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#0f4c82] flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+                        className="py-2.5 px-3.5 rounded-xl font-bold text-xs border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#0f4c82] flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
                         title={`Buka File ${tpl.judul}`}
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -1285,7 +1285,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDownloadTemplateFile(tpl)}
-                        className="flex-1 py-2.5 px-4 rounded-xl font-bold text-xs bg-[#0f4c82] hover:bg-[#1a6bb5] text-white flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+                        className="flex-1 py-2.5 px-4 rounded-xl font-bold text-xs bg-[#0f4c82] hover:bg-[#1a6bb5] text-white flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>
@@ -1303,7 +1303,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* SUB TAB 2: STANDAR FORMAT & ANATOMI */}
       {activeSubTab === 'format' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6 text-xs text-slate-700">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6 text-xs text-slate-700">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-slate-900 font-heading mb-1">
@@ -1327,7 +1327,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="text-[10px] font-bold uppercase text-[#0f4c82] tracking-wider">01. Kertas & Ukuran</span>
+              <span className="text-[11px] font-bold uppercase text-[#0f4c82] tracking-wider">01. Kertas & Ukuran</span>
               <div className="text-sm font-bold text-slate-900">{standarFormat.kertas}</div>
               <p className="text-[11px] text-slate-500">
                 {standarFormat.kertasDeskripsi}
@@ -1335,7 +1335,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="text-[10px] font-bold uppercase text-[#0f4c82] tracking-wider">02. Margin / Batas Tepi</span>
+              <span className="text-[11px] font-bold uppercase text-[#0f4c82] tracking-wider">02. Margin / Batas Tepi</span>
               <div className="font-mono-tabular font-bold text-slate-900 space-y-0.5">
                 <div>Kiri: {standarFormat.margin.kiri}</div>
                 <div>Kanan: {standarFormat.margin.kanan}</div>
@@ -1347,7 +1347,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="text-[10px] font-bold uppercase text-[#0f4c82] tracking-wider">03. Tipografi & Huruf</span>
+              <span className="text-[11px] font-bold uppercase text-[#0f4c82] tracking-wider">03. Tipografi & Huruf</span>
               <div className="text-sm font-bold text-slate-900">{standarFormat.font.pilihan}</div>
               <div className="text-[11px] text-slate-500">Spasi pengetikan: {standarFormat.font.spasi}</div>
               <p className="text-[11px] text-slate-500">
@@ -1440,7 +1440,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
           )}
 
           {hukumList.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
               Belum ada data dasar hukum & peraturan yang terdaftar.
             </div>
           ) : (
@@ -1449,18 +1449,18 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
               return (
                 <div
                   key={hukum.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1 max-w-3xl">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
                         {hukum.kategori}
                       </span>
                       <span className="text-xs font-mono-tabular font-bold text-slate-800">
                         {hukum.nomor} Tahun {hukum.tahun}
                       </span>
                       {hasUploadedFile && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           Drive: Pedoman & Peraturan
                         </span>
                       )}
@@ -1548,7 +1548,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* SUB TAB 4: KAMUS KLASIFIKASI ARSIP */}
       {activeSubTab === 'klasifikasi' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 font-heading">
@@ -1589,14 +1589,14 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
               return (
                 <div
                   key={item.id || item.kode}
-                  className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#1a6bb5] transition-all flex items-start justify-between gap-2"
+                  className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-[#1a6bb5] transition-colors flex items-start justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono-tabular font-black text-sm text-[#0f4c82]">
                         {item.kode}
                       </span>
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
+                      <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-200 text-slate-700">
                         {item.kategori}
                       </span>
                     </div>
@@ -1647,8 +1647,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL TAMBAH / EDIT TEMPLATE WORD (KHUSUS ADMIN) */}
       {isAdmin && templateModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto text-slate-900">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg border border-slate-200 max-h-[90dvh] overflow-y-auto text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-100 text-[#0f4c82] flex items-center justify-center">
@@ -1824,8 +1824,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL TAMBAH / EDIT DASAR HUKUM & PERATURAN (KHUSUS ADMIN) */}
       {isAdmin && hukumModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto text-slate-900">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg border border-slate-200 max-h-[90dvh] overflow-y-auto text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
@@ -2014,8 +2014,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL EDIT STANDAR PENGETIKAN (KHUSUS ADMIN) */}
       {isAdmin && formatModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto text-slate-900">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg border border-slate-200 max-h-[90dvh] overflow-y-auto text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">Edit Standar Format Pengetikan</h3>
               <button
@@ -2188,8 +2188,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL TAMBAH / EDIT BAGIAN ANATOMI (KHUSUS ADMIN) */}
       {isAdmin && anatomiModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 text-slate-900">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-lg border border-slate-200 text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
                 {editingAnatomi ? 'Edit Bagian Anatomi Naskah' : 'Tambah Bagian Anatomi Naskah'}
@@ -2267,8 +2267,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL TAMBAH / EDIT KLASIFIKASI ARSIP (KHUSUS ADMIN) */}
       {isAdmin && klasModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-slate-900">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-lg border border-slate-200 text-slate-900">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
                 {editingKlas ? 'Edit Kode Klasifikasi Arsip' : 'Tambah Kode Klasifikasi Arsip'}
@@ -2344,8 +2344,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
 
       {/* MODAL KONFIRMASI HAPUS (KHUSUS ADMIN) */}
       {isAdmin && deleteTarget && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-slate-900 space-y-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[65] flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-lg border border-slate-200 text-slate-900 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />

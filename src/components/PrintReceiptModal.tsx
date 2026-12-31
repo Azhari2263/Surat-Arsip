@@ -40,8 +40,8 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[95vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[70] flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-lg border border-slate-200 max-h-[90dvh] overflow-y-auto">
         
         {/* Top Control Bar (Hidden on print) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 mb-6">
@@ -108,7 +108,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               <p className="text-[11px] text-slate-600 mt-0.5">
                 Jl. Sutan Syahrir No. 24/42, Pontianak 78116 · Telp: (0561) 732049
               </p>
-              <p className="text-[10px] text-slate-500 font-mono-tabular">
+              <p className="text-[11px] text-slate-500 font-mono-tabular">
                 Email: bps6100@bps.go.id · Website: kalbar.bps.go.id · Unit Kerja: {config.kodeUnit || '6100'}
               </p>
             </div>
@@ -129,7 +129,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
 
           {/* Kotak Nomor Resmi */}
           <div className="p-4 bg-slate-50 border border-slate-300 rounded-xl text-center space-y-1">
-            <div className="text-[10px] uppercase font-bold tracking-widest text-slate-500">
+            <div className="text-[11px] uppercase font-bold tracking-widest text-slate-500">
               Nomor Surat Dinas Resmi
             </div>
             <div className="text-xl sm:text-2xl font-black font-heading text-[#0f4c82] tracking-tight break-all font-mono-tabular">
@@ -208,14 +208,14 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               <div className="h-16 flex items-end justify-center">
                 <p className="font-bold underline text-slate-900">{surat.namaPegawai}</p>
               </div>
-              <p className="text-[10px] text-slate-400">Tim Kerja: {surat.timKerja}</p>
+              <p className="text-[11px] text-slate-400">Tim Kerja: {surat.timKerja}</p>
             </div>
 
             <div>
               <p className="text-slate-500">Pontianak, {formatTanggalIndo(surat.tanggalSurat)}</p>
               <p className="text-slate-500 font-medium">Petugas Administrasi TU,</p>
               <div className="h-12 flex items-end justify-center">
-                <div className="inline-flex items-center gap-1 text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                <div className="inline-flex items-center gap-1 text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                   <ShieldCheck className="w-3 h-3" /> Terverifikasi Sistem
                 </div>
               </div>
@@ -223,7 +223,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 text-[10px] text-slate-400 text-center">
+          <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-400 text-center">
             Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: {config.sheetName || 'Keluar26'} · Unit {config.kodeUnit || '6100'}).
           </div>
 

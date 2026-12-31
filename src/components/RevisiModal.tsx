@@ -101,8 +101,8 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto text-slate-900">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg border border-slate-100 max-h-[90dvh] overflow-y-auto text-slate-900">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -136,7 +136,7 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
               <div className="font-bold text-rose-900 flex items-center justify-between">
                 <span>Catatan Verifikasi dari {lastCatatan.namaVerifikator}:</span>
-                <span className="text-[10px] text-rose-600 font-mono-tabular">{lastCatatan.waktu}</span>
+                <span className="text-[11px] text-rose-600 font-mono-tabular">{lastCatatan.waktu}</span>
               </div>
               <p className="text-rose-800 mt-1 leading-relaxed whitespace-pre-line">
                 {lastCatatan.catatan}

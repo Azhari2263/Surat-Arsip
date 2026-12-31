@@ -4,7 +4,7 @@ import {
   syncSubmitSurat,
   SyncSubmitSuratResult,
 } from './apiSync';
-import { processSubmitSurat, saveStoredSuratList } from './storage';
+import { extractYearFromSurat, processSubmitSurat, saveStoredSuratList } from './storage';
 
 export interface ConcurrentSubmitOutcome {
   ok: boolean;
@@ -94,14 +94,18 @@ export async function submitSuratWithConflictResync(
         ? [...pullRes.suratList]
         : [...currentSuratList];
 
-    // Guard tambahan jika data tarikan belum memuat baris occupiedNomor atau masih menandai slot kosong
+    // Guard tambahan jika data tarikan belum memuat baris occupiedNomor atau masih menandai slot kosong (terpisah per tahun)
     const occupied = remoteRes.occupiedNomor ?? expectedNomor;
+    const targetYear = extractYearFromSurat(firstAttempt.result.data);
     if (payload.isKosongMode && payload.nomorUrutKosong) {
-      syncedList = syncedList.map((s) =>
-        Number(s.nomorUrut) === Number(payload.nomorUrutKosong) && s.status === 'KOSONG'
-          ? { ...s, status: 'LENGKAP', perihal: s.perihal || '(Sudah diklaim pengguna lain)' }
-          : s
-      );
+      syncedList = syncedList.map((s) => {
+        if (Number(s.nomorUrut) !== Number(payload.nomorUrutKosong) || s.status !== 'KOSONG') {
+          return s;
+        }
+        const sYear = extractYearFromSurat(s);
+        if (targetYear !== null && sYear !== null && sYear !== targetYear) return s;
+        return { ...s, status: 'LENGKAP', perihal: s.perihal || '(Sudah diklaim pengguna lain)' };
+      });
       saveFn(syncedList);
       return {
         ok: false,
@@ -119,10 +123,17 @@ export async function submitSuratWithConflictResync(
       };
     }
 
-    if (occupied && !syncedList.some((s) => Number(s.nomorUrut) === occupied)) {
+    const existsInTargetYear = (no: number) =>
+      syncedList.some(
+        (s) =>
+          Number(s.nomorUrut) === no &&
+          (targetYear === null || extractYearFromSurat(s) === targetYear)
+      );
+
+    if (occupied && !existsInTargetYear(occupied)) {
       syncedList.push({
         ...firstAttempt.result.data,
-        id: `sync-occupied-${occupied}-${Date.now()}`,
+        id: `sync-occupied-${targetYear ?? 'x'}-${occupied}-${Date.now()}`,
         nomorUrut: occupied,
         perihal: '(Terpakai pengguna lain)',
       });
@@ -130,12 +141,16 @@ export async function submitSuratWithConflictResync(
     if (
       remoteRes.serverNextNomor &&
       remoteRes.serverNextNomor > 1 &&
-      !syncedList.some((s) => Number(s.nomorUrut) >= remoteRes.serverNextNomor! - 1)
+      !syncedList.some(
+        (s) =>
+          Number(s.nomorUrut) >= remoteRes.serverNextNomor! - 1 &&
+          (targetYear === null || extractYearFromSurat(s) === targetYear)
+      )
     ) {
       const prevNo = remoteRes.serverNextNomor - 1;
       syncedList.push({
         ...firstAttempt.result.data,
-        id: `sync-prev-${prevNo}-${Date.now()}`,
+        id: `sync-prev-${targetYear ?? 'x'}-${prevNo}-${Date.now()}`,
         nomorUrut: prevNo,
         perihal: '(Terpakai pengguna lain)',
       });

@@ -132,12 +132,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       const res = await syncSaveSpreadsheetConfig(updated, currentUser);
       if (res.success) {
-        onToast('✔ Seluruh konfigurasi berhasil disimpan ke Database Spreadsheet (Sheet Pengaturan)!');
+        onToast('✔ Seluruh konfigurasi berhasil disimpan ke Database (Sheet Pengaturan)!');
       } else {
-        onToast(`✕ Gagal menyimpan ke Spreadsheet: ${res.error || 'Terjadi kesalahan'}`);
+        onToast(`✕ Gagal menyimpan ke Database: ${res.error || 'Terjadi kesalahan'}`);
       }
     } catch (err: any) {
-      onToast(`✕ Error koneksi spreadsheet: ${err.message || String(err)}`);
+      onToast(`✕ Error koneksi database: ${err.message || String(err)}`);
     } finally {
       setIsSavingSpreadsheet(false);
     }
@@ -146,7 +146,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Load directly from Google Spreadsheet Sheet "Pengaturan"
   const handleLoadFromSpreadsheet = async () => {
     if (!appsScriptUrl && !spreadsheetId) {
-      onToast('⚠ URL Google Apps Script atau ID Spreadsheet belum dikonfigurasi.');
+      onToast('⚠ URL Google Apps Script atau ID Database belum dikonfigurasi.');
       return;
     }
     setIsLoadingSpreadsheet(true);
@@ -155,7 +155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         ...config,
         appsScriptUrl,
         spreadsheetId,
-      });
+      }, currentUser);
       if (res.success && res.config) {
         const c = res.config;
         if (c.appsScriptUrl) setAppsScriptUrl(c.appsScriptUrl);
@@ -172,7 +172,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ...config,
           ...c,
           lastConfigUpdate: new Date().toISOString(),
-          updatedBy: 'Google Spreadsheet (Sheet Pengaturan)',
+          updatedBy: 'Database (Sheet Pengaturan)',
         };
         onSaveConfig(merged, { syncRemote: false });
         onToast('✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database Sheet Pengaturan!');
@@ -348,8 +348,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-white rounded-xl max-w-2xl w-full p-5 sm:p-6 shadow-lg border border-slate-100 max-h-[90dvh] flex flex-col">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 shrink-0">
@@ -360,11 +360,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900">Database Pengaturan & Konfigurasi</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
                   Sheet Pengaturan
                 </span>
               </div>
-              <p className="text-xs text-slate-500">Kelola konfigurasi terpusat via Google Spreadsheet & Google Drive</p>
+              <p className="text-xs text-slate-500">Kelola konfigurasi terpusat via Database & Google Drive</p>
             </div>
           </div>
           <button
@@ -380,7 +380,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('umum')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'umum'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -393,7 +393,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('tim')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'tim'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -406,7 +406,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'audit'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -419,7 +419,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('backup')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'backup'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
@@ -442,7 +442,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-center gap-2.5">
                   <FileSpreadsheet className="w-5 h-5 text-teal-700 shrink-0" />
                   <div>
-                    <div className="font-bold text-teal-900">Database Konfigurasi Google Spreadsheet</div>
+                    <div className="font-bold text-teal-900">Database Konfigurasi</div>
                     <div className="text-[11px] text-teal-700">Sheet: <strong>Pengaturan</strong> · Tersimpan terpusat di Cloud</div>
                   </div>
                 </div>
@@ -476,7 +476,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Spreadsheet ID */}
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
-                    Spreadsheet ID
+                    Database ID
                   </label>
                   <input
                     type="text"
@@ -484,7 +484,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setSpreadsheetId(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-400 mt-0.5">
                     ID unik lembar kerja Google Sheets resmi BPS Kalbar
                   </p>
                 </div>
@@ -504,7 +504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }}
                         className="text-[11px] font-bold text-[#0f4c82] hover:underline cursor-pointer"
                       >
-                        Buka Setup Lembar Spreadsheet ➔
+                        Buka Setup Lembar Database ➔
                       </button>
                     )}
                   </div>
@@ -528,7 +528,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setKodeUnit(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-medium text-xs focus:border-[#0f4c82] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Standar unit BPS Prov. Kalbar: 6100</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Standar unit BPS Prov. Kalbar: 6100</p>
                 </div>
 
                 {/* Nomor Baru Mulai Dari */}
@@ -542,7 +542,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setNomorBaruMulaiDari(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Urutan antrian minimum penomoran surat</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Urutan antrian minimum penomoran surat</p>
                 </div>
 
                 {/* No WhatsApp Admin */}
@@ -572,7 +572,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setSyncIntervalSeconds(Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Waktu jeda polling aktivitas realtime (standar: 10s)</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Waktu jeda polling aktivitas realtime (standar: 10s)</p>
                 </div>
 
                 {/* Google Drive Parent Folder ID */}
@@ -601,7 +601,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     placeholder="1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S"
                     className="w-full px-3 py-2 rounded-lg border border-blue-200 bg-white font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
-                  <div className="mt-2 p-2 bg-white rounded-lg border border-blue-100 font-mono text-[10.5px] text-slate-600 leading-relaxed">
+                  <div className="mt-2 p-2 bg-white rounded-lg border border-blue-100 font-mono text-[11px] text-slate-600 leading-relaxed">
                     <div>Folder Induk ({googleDriveFolderId || '1_Xsmp2daf...'})</div>
                     <div className="pl-3 text-slate-400">├── [Tahun] (misal: 2026)</div>
                     <div className="pl-6 text-slate-400">└── [Tim Kerja] (misal: Tim Sosial)</div>
@@ -628,7 +628,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(e) => setEnableMondayRule(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0f4c82]"></div>
+                  <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-colors peer-checked:bg-[#0f4c82]"></div>
                 </label>
               </div>
 
@@ -752,12 +752,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             <span className="font-mono font-bold text-slate-800">
                               {log.nomorIdentifikasi}
                             </span>
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">
                               {log.tipeData}
                             </span>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
                               isSuccess
                                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                 : 'bg-amber-100 text-amber-800 border border-amber-200'
@@ -771,7 +771,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           {log.perihal}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
                           <div>
                             Dihapus oleh: <strong>{log.pengguna}</strong> ({log.rolePengguna}) · Tim: {log.unitKerja}
                           </div>
@@ -782,7 +782,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </div>
 
                         {log.fileIdsDrive && log.fileIdsDrive.length > 0 && (
-                          <div className="text-[10px] text-slate-400 font-mono truncate">
+                          <div className="text-[11px] text-slate-400 font-mono truncate">
                             ID Drive: {log.fileIdsDrive.join(', ')}
                           </div>
                         )}
@@ -897,8 +897,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={handleSaveToSpreadsheet}
               disabled={isSavingSpreadsheet}
-              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all disabled:opacity-50"
-              title="Simpan & rekam seluruh perubahan ke Sheet Pengaturan di Google Spreadsheet"
+              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+              title="Simpan & rekam seluruh perubahan ke Sheet Pengaturan di Database"
             >
               <Database className="w-3.5 h-3.5" />
               <span>{isSavingSpreadsheet ? 'Menyimpan...' : 'Simpan ke Sheet Pengaturan'}</span>
@@ -910,7 +910,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 handleSaveLocal();
                 onClose();
               }}
-              className="px-4 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] active:scale-95 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
+              className="px-4 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
             >
               <Save className="w-3.5 h-3.5" />
               <span>Simpan Lokal</span>

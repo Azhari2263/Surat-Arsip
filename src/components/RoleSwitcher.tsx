@@ -167,7 +167,7 @@ export const RoleSwitcher: React.FC<RoleSwitcherProps> = ({
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start gap-2 text-[10px] text-slate-500 leading-relaxed mb-3">
               <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
               <span>
-                Akun diverifikasi dari database Google Spreadsheet. Untuk berganti akun pengguna, silakan keluar terlebih dahulu.
+                Akun diverifikasi dari Database. Untuk berganti akun pengguna, silakan keluar terlebih dahulu.
               </span>
             </div>
 
@@ -184,7 +184,7 @@ export const RoleSwitcher: React.FC<RoleSwitcherProps> = ({
                 >
                   <span className="flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#0f4c82]" />
-                    <span>Kelola Pengguna di Spreadsheet</span>
+                    <span>Kelola Pengguna di Database</span>
                   </span>
                   <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                 </button>

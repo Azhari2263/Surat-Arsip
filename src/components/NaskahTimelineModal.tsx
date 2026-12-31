@@ -108,6 +108,10 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
     currentUser.role.startsWith('VERIFIKATOR_') &&
     isNaskahAssignedToVerifikator(naskah, currentUser, pemetaanVerifikator);
 
+  // Kewenangan akses langsung berkas Google Drive Arsip (Admin & Arsiparis)
+  const canAccessDriveArchive =
+    currentUser.role === 'ADMIN' || currentUser.role === 'ARSIPARIS';
+
   // Kewenangan penerbitan nomor: Admin dan Verifikator yang bertugas
   const canIssueNumber =
     (currentUser.role === 'ADMIN' || isAssignedVerifier) && !!onTerbitkanNomorSurat;
@@ -652,14 +656,16 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 {(() => {
                   const finalDoc = naskah.dokumenFinal;
+                  if (!canAccessDriveArchive && !finalDoc?.dataUrl) return null;
                   const finalInput: DirectFileInput | null = finalDoc
                     ? {
                         name: finalDoc.namaFile,
                         type: 'application/pdf',
                         size: finalDoc.ukuranFile,
                         dataUrl: finalDoc.dataUrl,
-                        driveFileId: finalDoc.driveFileId,
-                        driveUrl: finalDoc.driveUrl,
+                        ...(canAccessDriveArchive
+                          ? { driveFileId: finalDoc.driveFileId, driveUrl: finalDoc.driveUrl }
+                          : {}),
                       }
                     : null;
                   const access = resolveDirectFileAccess(finalInput, rootFolderId);
@@ -1090,13 +1096,15 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                         </span>
                         {(() => {
                           const doc = naskah.dokumenFinal!;
+                          if (!canAccessDriveArchive && !doc.dataUrl) return null;
                           const finalInput: DirectFileInput = {
                             name: doc.namaFile,
                             type: 'application/pdf',
                             size: doc.ukuranFile,
                             dataUrl: doc.dataUrl,
-                            driveFileId: doc.driveFileId,
-                            driveUrl: doc.driveUrl,
+                            ...(canAccessDriveArchive
+                              ? { driveFileId: doc.driveFileId, driveUrl: doc.driveUrl }
+                              : {}),
                           };
                           const access = resolveDirectFileAccess(finalInput, rootFolderId);
                           if (!access.hasAnyAccess) return null;
@@ -1311,6 +1319,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
       <FilePreviewModal
         file={previewFile}
         rootFolderId={rootFolderId}
+        allowExternalDriveAccess={canAccessDriveArchive || previewFile?.type !== 'application/pdf'}
         onClose={() => setPreviewFile(null)}
         onToast={onToast}
       />

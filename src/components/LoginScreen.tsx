@@ -69,7 +69,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       if (!matchedUser) {
         setErrorMessage(
-          'Username tidak ditemukan dalam database Google Spreadsheet. Pastikan akun telah terdaftar aktif pada sheet "Pengguna".'
+          'Username tidak ditemukan dalam Database. Pastikan akun telah terdaftar aktif pada sheet "Pengguna".'
         );
         setIsAuthenticating(false);
         return;
@@ -262,7 +262,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <span>Sheet Pengguna Belum Terisi</span>
               </div>
               <p className="text-amber-800 leading-relaxed text-[11px]">
-                Sheet "Pengguna" pada Google Spreadsheet belum memuat data akun.
+                Sheet "Pengguna" pada Database belum memuat data akun.
               </p>
               <button
                 onClick={onOpenSetupDatabase}

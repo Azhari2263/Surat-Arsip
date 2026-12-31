@@ -385,7 +385,7 @@ export const Header: React.FC<HeaderProps> = ({
 
                   <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[10px] text-slate-400 font-medium">
-                      Sinkron otomatis dengan Google Spreadsheet
+                      Sinkron otomatis dengan Database
                     </span>
                     <button
                       type="button"
@@ -413,7 +413,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onSyncDatabase}
                 disabled={isSyncing}
                 className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-white bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-                title="Tarik data terbaru langsung dari Google Spreadsheet"
+                title="Tarik data terbaru langsung dari Database"
               >
                 <RefreshCw className={`w-3.5 h-3.5 text-blue-200 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
                 <span className="hidden xl:inline">{isSyncing ? 'Sinkron...' : 'Sinkron'}</span>
@@ -424,7 +424,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onOpenSetupDatabase}
                 className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-emerald-100 bg-emerald-800/40 hover:bg-emerald-800/60 active:scale-95 border border-emerald-400/40 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Setup & Inisialisasi Database Google Spreadsheet"
+                title="Setup & Inisialisasi Database"
               >
                 <Database className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                 <span className="hidden sm:inline 2xl:hidden">Database</span>
@@ -436,7 +436,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={onOpenSettings}
                 className="h-8.5 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold text-white/90 bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Pengaturan Sistem & Spreadsheet"
+                title="Pengaturan Sistem & Database"
               >
                 <Settings className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden xl:inline">Pengaturan</span>

@@ -170,7 +170,7 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
                 <TrendingUp className="w-5 h-5 text-[#0f4c82]" />
                 <h3 className="text-sm font-bold text-slate-900">Rekapitulasi Bulanan</h3>
               </div>
-              <span className="text-xs text-slate-400 font-medium">Tahun 2026</span>
+              <span className="text-xs text-slate-400 font-medium">Lintas Periode Tahunan</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">

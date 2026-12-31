@@ -46,9 +46,9 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
       if (res.success) {
         setStatusMessage({
           type: 'success',
-          text: '✔ Berhasil! Struktur database (Keluar26, NaskahDinas, ArsipDigital, Pengguna, Pengaturan, LogAktivitas) telah aktif pada Spreadsheet Google.',
+          text: '✔ Berhasil! Struktur database (Keluar26, NaskahDinas, ArsipDigital, Pengguna, Pengaturan, LogAktivitas) telah aktif pada Database.',
         });
-        onToast('✔ Database spreadsheet berhasil diinisialisasi!');
+        onToast('✔ Database berhasil diinisialisasi!');
       } else {
         setStatusMessage({
           type: 'error',
@@ -67,13 +67,13 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
 
   const handleTestSync = async () => {
     setIsSyncing(true);
-    setStatusMessage({ type: 'info', text: 'Mengambil data terbaru dari Google Spreadsheet...' });
+    setStatusMessage({ type: 'info', text: 'Mengambil data terbaru dari Database...' });
     try {
       const res = await fetchSpreadsheetData(config, currentUser);
       if (res.success && res.suratList && res.naskahList) {
         setStatusMessage({
           type: 'success',
-          text: `✔ Koneksi aktif! Ditemukan ${res.suratList.length} surat keluar, ${res.naskahList.length} draf naskah, dan ${res.userList?.length || 0} akun pengguna di spreadsheet.`,
+          text: `✔ Koneksi aktif! Ditemukan ${res.suratList.length} surat keluar, ${res.naskahList.length} draf naskah, dan ${res.userList?.length || 0} akun pengguna di database.`,
         });
         if (onSyncComplete) {
           onSyncComplete(res.suratList, res.naskahList, res.userList);
@@ -124,7 +124,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold font-heading">
-                Pusat Pengaturan Database Google Spreadsheet
+                Pusat Pengaturan Database
               </h3>
               <p className="text-xs text-blue-200">
                 Integrasi Realtime BPS Kalbar · ID: {config.spreadsheetId.slice(0, 12)}...
@@ -211,7 +211,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="font-semibold text-slate-900 flex items-center gap-2">
                     <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    <span>Database Google Spreadsheet Utama</span>
+                    <span>Database Utama</span>
                   </div>
                   <a
                     href={spreadsheetUrl}
@@ -219,14 +219,14 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f4c82] hover:text-[#0b3860] hover:underline"
                   >
-                    <span>Buka Spreadsheet</span>
+                    <span>Buka Database</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                    <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Spreadsheet ID</span>
+                    <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">Database ID</span>
                     <span className="font-mono text-slate-800 break-all select-all font-semibold">{config.spreadsheetId}</span>
                   </div>
                   <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
@@ -252,7 +252,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                       <span>1. Setup Otomatis Database</span>
                     </h4>
                     <p className="text-xs text-slate-600 mb-3 leading-relaxed">
-                      Membuat dan memformat otomatis lembar kerja di spreadsheet Anda: <strong>Keluar26</strong>, <strong>NaskahDinas</strong>, <strong>ArsipDigital</strong>, <strong>Pengguna</strong>, <strong>Pengaturan</strong>, dan <strong>LogAktivitas</strong> lengkap dengan header dan styling warna standar BPS.
+                      Membuat dan memformat otomatis lembar kerja di database Anda: <strong>Keluar26</strong>, <strong>NaskahDinas</strong>, <strong>ArsipDigital</strong>, <strong>Pengguna</strong>, <strong>Pengaturan</strong>, dan <strong>LogAktivitas</strong> lengkap dengan header dan styling warna standar BPS.
                     </p>
                   </div>
                   <button
@@ -281,7 +281,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                       <span>2. Sinkronisasi Data Realtime</span>
                     </h4>
                     <p className="text-xs text-slate-600 mb-3 leading-relaxed">
-                      Menarik seluruh rekaman nomor surat keluar dan berkas naskah dinas langsung dari Google Spreadsheet untuk menyelaraskan aplikasi ini.
+                      Menarik seluruh rekaman nomor surat keluar dan berkas naskah dinas langsung dari Database untuk menyelaraskan aplikasi ini.
                     </p>
                   </div>
                   <button
@@ -297,7 +297,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
                     ) : (
                       <>
                         <RefreshCw className="w-4 h-4" />
-                        <span>Tarik Data dari Spreadsheet</span>
+                        <span>Tarik Data dari Database</span>
                       </>
                     )}
                   </button>
@@ -492,7 +492,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
         {/* Modal Footer */}
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <span className="text-xs text-slate-500">
-            Terhubung ke Google Spreadsheet ID:{' '}
+            Terhubung ke Database ID:{' '}
             <code className="font-mono font-bold text-slate-700">
               {config.spreadsheetId ? `${config.spreadsheetId.slice(0, 14)}...` : '-'}
             </code>

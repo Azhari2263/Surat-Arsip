@@ -397,6 +397,17 @@ export function triggerDirectDownload(
   };
 }
 
+function getActiveSessionRole(): string {
+  try {
+    const raw = localStorage.getItem('bps_kalbar_active_user_v1');
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    return String(parsed?.user?.role || parsed?.role || '').trim().toUpperCase();
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Sinkronisasi pembuatan file draf ke Google Drive via Google Apps Script
  */
@@ -438,6 +449,7 @@ export async function uploadDraftToDriveSync(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'uploadDraftToDrive',
+        requesterRole: getActiveSessionRole(),
         rootFolderId: hierarchy.rootFolderId,
         tahun: hierarchy.tahun,
         timKerja: hierarchy.timKerja,
@@ -522,6 +534,7 @@ export async function archiveFinalToDriveSync(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'archiveFinalToDrive',
+        requesterRole: getActiveSessionRole(),
         rootFolderId: hierarchy.rootFolderId,
         tahun: hierarchy.tahun,
         timKerja: hierarchy.timKerja,
@@ -652,6 +665,7 @@ export async function deleteDriveFilesSync(
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'deleteDriveFiles',
+          requesterRole: actor.role || getActiveSessionRole(),
           fileIds: validFileIds,
           nomorRegistrasi: context.nomorRegistrasi || nomorId,
           nomorSurat: context.nomorSurat || nomorId,
@@ -802,6 +816,7 @@ export async function uploadReferensiFileToDriveSync(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'uploadReferensiToDrive',
+        requesterRole: actor?.role || getActiveSessionRole(),
         spreadsheetId: config.spreadsheetId,
         rootFolderId,
         category,
@@ -916,6 +931,7 @@ export async function renameReferensiFileInDriveSync(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'renameReferensiDriveFile',
+        requesterRole: getActiveSessionRole(),
         spreadsheetId: config.spreadsheetId,
         rootFolderId,
         category,
@@ -1004,6 +1020,7 @@ export async function deleteReferensiFileFromDriveSync(
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'deleteReferensiDriveFile',
+        requesterRole: actor?.role || getActiveSessionRole(),
         spreadsheetId: config.spreadsheetId,
         rootFolderId,
         category,

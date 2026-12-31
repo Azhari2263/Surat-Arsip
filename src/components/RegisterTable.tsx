@@ -358,7 +358,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                       </p>
                       <p className="text-xs text-slate-400">
                         {suratList.length === 0
-                          ? `Data murni bersumber dari database Google Spreadsheet BPS Kalbar (${config?.spreadsheetId ? `${config.spreadsheetId.slice(0, 12)}...` : 'Keluar26'}). Gunakan menu Ambil Nomor Baru atau lakukan sinkronisasi.`
+                          ? `Data murni bersumber dari Database BPS Kalbar (${config?.spreadsheetId ? `${config.spreadsheetId.slice(0, 12)}...` : 'Keluar26'}). Gunakan menu Ambil Nomor Baru atau lakukan sinkronisasi.`
                           : 'Coba ubah kata kunci pencarian atau sesuaikan opsi filter tim kerja/status.'}
                       </p>
                     </div>
@@ -800,7 +800,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                   Hapus Surat #{deletingSurat.nomorUrut}?
                 </h3>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Apakah Anda yakin ingin menghapus nomor surat <strong>{deletingSurat.nomorSuratLengkap}</strong>? Data akan dihapus dari aplikasi dan database Google Spreadsheet.
+                  Apakah Anda yakin ingin menghapus nomor surat <strong>{deletingSurat.nomorSuratLengkap}</strong>? Data akan dihapus dari aplikasi dan Database.
                 </p>
               </div>
             </div>

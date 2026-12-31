@@ -247,7 +247,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       if (ok) {
         setShowModal(false);
       } else {
-        setFormError('Gagal menyimpan data ke database spreadsheet.');
+        setFormError('Gagal menyimpan data ke database.');
       }
     } catch (err: any) {
       setFormError(err.message || 'Terjadi kesalahan sistem saat menyimpan data.');
@@ -273,7 +273,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       if (ok) {
         setDeleteCandidate(null);
       } else {
-        setDeleteError('Gagal menghapus pengguna dari database spreadsheet.');
+        setDeleteError('Gagal menghapus pengguna dari database.');
       }
     } finally {
       setIsDeleting(false);
@@ -295,13 +295,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0f4c82] border border-blue-200/60 mb-2">
             <Database className="w-3.5 h-3.5 text-[#1a6bb5] shrink-0" />
-            <span>Database Google Spreadsheet · Sheet "Pengguna"</span>
+            <span>Database · Sheet "Pengguna"</span>
           </div>
           <h2 className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-heading leading-snug">
             Pengelolaan Akun Pengguna & Hak Akses
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Seluruh data akun, username, kata sandi, dan hak akses disimpan dan disinkronkan secara langsung ke sheet <strong>Pengguna</strong> pada Google Spreadsheet. Tidak ada akun dummy atau hardcode.
+            Seluruh data akun, username, kata sandi, dan hak akses disimpan dan disinkronkan secara langsung ke sheet <strong>Pengguna</strong> pada Database. Tidak ada akun dummy atau hardcode.
           </p>
         </div>
 
@@ -310,7 +310,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             onClick={onSyncSpreadsheet}
             disabled={isSyncing}
             className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            title="Muat ulang akun langsung dari Google Spreadsheet"
+            title="Muat ulang akun langsung dari Database"
           >
             <RefreshCw className={`w-4 h-4 text-[#0f4c82] shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
             <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Database'}</span>
@@ -566,7 +566,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   {modalMode === 'add' ? 'Tambah Pengguna Baru' : 'Perbarui Data Pengguna'}
                 </h3>
                 <p className="text-xs text-blue-100">
-                  Data akan langsung disimpan ke sheet <strong>Pengguna</strong> pada Google Spreadsheet
+                  Data akan langsung disimpan ke sheet <strong>Pengguna</strong> pada Database
                 </p>
               </div>
               <button
@@ -816,7 +816,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               Hapus Pengguna?
             </h3>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Apakah Anda yakin ingin menghapus akun <strong>{deleteCandidate.nama}</strong> (@{deleteCandidate.username})? Data ini akan dihapus secara permanen dari Sheet <strong>Pengguna</strong> pada Google Spreadsheet.
+              Apakah Anda yakin ingin menghapus akun <strong>{deleteCandidate.nama}</strong> (@{deleteCandidate.username})? Data ini akan dihapus secara permanen dari Sheet <strong>Pengguna</strong> pada Database.
             </p>
 
             {deleteError && (

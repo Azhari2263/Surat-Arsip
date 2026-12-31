@@ -280,16 +280,111 @@ export function formatTanggalWaktuIndo(dateInput?: string | Date | null): string
   return `${p.day} ${month} ${p.year}`;
 }
 
-export function isDuplicate(nomorUrut: number, list: SuratKeluar[]): boolean {
-  return list.some(item => Number(item.nomorUrut) === Number(nomorUrut));
+/**
+ * Mengekstrak tahun 4 digit dari objek SuratKeluar:
+ * 1) Akhiran /YYYY pada nomorSuratLengkap
+ * 2) tanggalSurat
+ * 3) waktuInput
+ */
+export function extractYearFromSurat(
+  item: Partial<Pick<SuratKeluar, 'nomorSuratLengkap' | 'tanggalSurat' | 'waktuInput'>> | null | undefined
+): number | null {
+  if (!item) return null;
+
+  const nomorStr = String(item.nomorSuratLengkap || '').trim();
+  const nomorYearMatch = nomorStr.match(/\/(20\d{2})$/);
+  if (nomorYearMatch) {
+    return parseInt(nomorYearMatch[1], 10);
+  }
+
+  for (const field of [item.tanggalSurat, item.waktuInput]) {
+    const normalized = normalizeToDMY(field);
+    const dmy = normalized.match(/^\d{2}\/\d{2}\/(20\d{2})$/);
+    if (dmy) {
+      return parseInt(dmy[1], 10);
+    }
+  }
+
+  return null;
 }
 
-export function getNextNomorBaru(list: SuratKeluar[], config: AppConfig): number {
+/**
+ * Menentukan nomor awal penomoran surat keluar per tahun:
+ * - Tahun 2026 dan sebelumnya: mempertahankan nomorBaruMulaiDari (default 367)
+ * - Tahun 2027 dan seterusnya: dimulai kembali dari nomor 1
+ */
+export function getStartNomorForYear(year: number, config?: AppConfig): number {
+  if (year >= 2027) {
+    return 1;
+  }
   const parsedStart = Number(config?.nomorBaruMulaiDari);
-  const startFrom = Number.isFinite(parsedStart) && parsedStart > 0 ? Math.floor(parsedStart) : 367;
+  return Number.isFinite(parsedStart) && parsedStart > 0 ? Math.floor(parsedStart) : 367;
+}
+
+function parseTanggalInputParts(rawTanggal?: string): { day: number; month: number; year: number } | null {
+  const rawTgl = String(rawTanggal || '').trim();
+  if (!rawTgl) return null;
+
+  const ymd = rawTgl.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  const dmy = rawTgl.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  let parsedDay: number | null = null;
+  let parsedMonth: number | null = null;
+  let parsedYear: number | null = null;
+
+  if (ymd) {
+    parsedYear = parseInt(ymd[1], 10);
+    parsedMonth = parseInt(ymd[2], 10);
+    parsedDay = parseInt(ymd[3], 10);
+  } else if (dmy) {
+    parsedDay = parseInt(dmy[1], 10);
+    parsedMonth = parseInt(dmy[2], 10);
+    parsedYear = parseInt(dmy[3], 10);
+  }
+
+  if (!parsedYear || !parsedMonth || !parsedDay) return null;
+  const probe = new Date(parsedYear, parsedMonth - 1, parsedDay);
+  if (
+    probe.getFullYear() !== parsedYear ||
+    probe.getMonth() !== parsedMonth - 1 ||
+    probe.getDate() !== parsedDay
+  ) {
+    return null;
+  }
+
+  return { day: parsedDay, month: parsedMonth, year: parsedYear };
+}
+
+export function isDuplicate(
+  nomorUrut: number,
+  list: SuratKeluar[],
+  targetYear?: number
+): boolean {
+  return list.some((item) => {
+    if (Number(item.nomorUrut) !== Number(nomorUrut)) return false;
+    if (targetYear !== undefined) {
+      const itemYear = extractYearFromSurat(item);
+      if (itemYear !== null && itemYear !== targetYear) return false;
+      if (itemYear === null && targetYear >= 2027) return false;
+    }
+    return true;
+  });
+}
+
+export function getNextNomorBaru(
+  list: SuratKeluar[],
+  config: AppConfig,
+  targetYear: number = new Date().getFullYear()
+): number {
+  const startFrom = getStartNomorForYear(targetYear, config);
   const numbers = list
-    .map(item => Number(item.nomorUrut))
-    .filter(n => !isNaN(n) && n >= startFrom);
+    .filter((item) => {
+      const itemYear = extractYearFromSurat(item);
+      if (itemYear !== null) return itemYear === targetYear;
+      // Data legacy tanpa tahun dianggap milik periode sebelum 2027
+      return targetYear < 2027;
+    })
+    .map((item) => Number(item.nomorUrut))
+    .filter((n) => !isNaN(n) && n >= startFrom);
 
   if (numbers.length === 0) return startFrom;
   return Math.max(...numbers) + 1;
@@ -321,10 +416,22 @@ export function processSubmitSurat(
   try {
     const listCopy = [...currentList];
     const now = new Date();
-    const tahun = now.getFullYear();
     const waktuSekarang = formatWaktuFull(now);
     const namaBulanSekarang = getNamaBulan(now);
     const tglFormattedHariIni = formatTanggalDMY(now);
+
+    const parsedInputDate = parseTanggalInputParts(payload.tanggalSurat);
+    if (payload.tanggalSurat && payload.tanggalSurat.trim() && !payload.isKosongMode && !parsedInputDate) {
+      return {
+        updatedList: currentList,
+        result: {
+          success: false,
+          error: `Tanggal surat tidak valid (${payload.tanggalSurat.trim()}).`,
+        },
+      };
+    }
+
+    let targetTahun = parsedInputDate ? parsedInputDate.year : now.getFullYear();
 
     const timKerjaFinal =
       payload.timKerja === 'Lainnya'
@@ -336,10 +443,24 @@ export function processSubmitSurat(
     let wasMondayPlaceholderCreated = false;
     let mondayPlaceholderNomor: number | undefined;
 
-    // 1. MODE ISI NOMOR KOSONG
+    // 1. MODE ISI NOMOR KOSONG (cocokkan nomor urut + tahun agar tidak bentrok antarperiode)
     if (payload.isKosongMode && payload.nomorUrutKosong) {
       nomorUrutFinal = Number(payload.nomorUrutKosong);
-      targetIndex = listCopy.findIndex(item => Number(item.nomorUrut) === nomorUrutFinal);
+      targetIndex = listCopy.findIndex((item) => {
+        if (Number(item.nomorUrut) !== nomorUrutFinal) return false;
+        const itemYear = extractYearFromSurat(item);
+        return item.status === 'KOSONG' && (parsedInputDate ? itemYear === parsedInputDate.year : true);
+      });
+      if (targetIndex === -1) {
+        targetIndex = listCopy.findIndex(
+          (item) =>
+            Number(item.nomorUrut) === nomorUrutFinal &&
+            (parsedInputDate ? extractYearFromSurat(item) === parsedInputDate.year : true)
+        );
+      }
+      if (targetIndex === -1) {
+        targetIndex = listCopy.findIndex((item) => Number(item.nomorUrut) === nomorUrutFinal);
+      }
 
       if (targetIndex === -1) {
         return {
@@ -360,29 +481,38 @@ export function processSubmitSurat(
           },
         };
       }
+
+      const slotYear = extractYearFromSurat(listCopy[targetIndex]);
+      if (slotYear !== null) {
+        targetTahun = slotYear;
+      }
     } else {
-      // 2. MODE BARU (Pengajuan Normal / Senin Berkah)
-      nomorUrutFinal = getNextNomorBaru(listCopy, config);
+      // 2. MODE BARU (Pengajuan Normal / Senin Berkah — terpisah per tahun)
+      nomorUrutFinal = getNextNomorBaru(listCopy, config, targetTahun);
 
       // Cek Aturan: Hari Senin & Orang Pertama Hari Ini (atau Simulasi Aktif)
       const isMonday = simulateMonday || isHariSenin(now);
       const isFirstToday = isOrangPertamaHariIni(listCopy, now);
 
       if (config.enableMondayRule && isMonday && isFirstToday) {
-        // Buat Placeholder Nomor Kosong (menggunakan nomorUrut saat ini)
-        if (!isDuplicate(nomorUrutFinal, listCopy)) {
+        // Buat Placeholder Nomor Kosong (menggunakan nomorUrut saat ini pada tahun aktif)
+        if (!isDuplicate(nomorUrutFinal, listCopy, targetTahun)) {
           const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
-          const nomorSuratKosong = `-${nomorUrutFinal}/${safeKodeUnit}//${tahun}`;
+          const nomorSuratKosong = `-${nomorUrutFinal}/${safeKodeUnit}//${targetTahun}`;
           const emptyPlaceholder: SuratKeluar = {
-            id: `surat-${nomorUrutFinal}-kosong-${Date.now()}`,
+            id: `surat-${targetTahun}-${nomorUrutFinal}-kosong-${Date.now()}`,
             nomorSuratLengkap: nomorSuratKosong,
             kodeSurat: 'B',
             nomorUrut: nomorUrutFinal,
             kodeKlasifikasi: '',
             perihal: '',
             tujuan: '',
-            tanggalSurat: tglFormattedHariIni,
-            bulan: namaBulanSekarang,
+            tanggalSurat: parsedInputDate
+              ? formatTanggalDMY(new Date(parsedInputDate.year, parsedInputDate.month - 1, parsedInputDate.day))
+              : tglFormattedHariIni,
+            bulan: parsedInputDate
+              ? getNamaBulan(new Date(parsedInputDate.year, parsedInputDate.month - 1, parsedInputDate.day))
+              : namaBulanSekarang,
             namaPegawai: '',
             timKerja: '',
             waktuInput: waktuSekarang,
@@ -397,8 +527,8 @@ export function processSubmitSurat(
         nomorUrutFinal = nomorUrutFinal + 1;
       }
 
-      // Proteksi anti duplikasi ganda
-      while (isDuplicate(nomorUrutFinal, listCopy)) {
+      // Proteksi anti duplikasi ganda dalam tahun yang sama
+      while (isDuplicate(nomorUrutFinal, listCopy, targetTahun)) {
         nomorUrutFinal++;
       }
     }
@@ -410,60 +540,20 @@ export function processSubmitSurat(
     if (payload.isKosongMode && targetIndex !== -1 && listCopy[targetIndex].tanggalSurat) {
       tanggalSuratFinal = listCopy[targetIndex].tanggalSurat;
       bulanFinal = listCopy[targetIndex].bulan || namaBulanSekarang;
-    } else if (payload.tanggalSurat && payload.tanggalSurat.trim()) {
-      const rawTgl = payload.tanggalSurat.trim();
-      let parsedDay: number | null = null;
-      let parsedMonth: number | null = null;
-      let parsedYear: number | null = null;
-
-      const ymd = rawTgl.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-      const dmy = rawTgl.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-      if (ymd) {
-        parsedYear = parseInt(ymd[1], 10);
-        parsedMonth = parseInt(ymd[2], 10);
-        parsedDay = parseInt(ymd[3], 10);
-      } else if (dmy) {
-        parsedDay = parseInt(dmy[1], 10);
-        parsedMonth = parseInt(dmy[2], 10);
-        parsedYear = parseInt(dmy[3], 10);
-      }
-
-      if (parsedYear && parsedMonth && parsedDay) {
-        const probe = new Date(parsedYear, parsedMonth - 1, parsedDay);
-        if (
-          probe.getFullYear() !== parsedYear ||
-          probe.getMonth() !== parsedMonth - 1 ||
-          probe.getDate() !== parsedDay
-        ) {
-          return {
-            updatedList: currentList,
-            result: {
-              success: false,
-              error: `Tanggal surat tidak valid (${rawTgl}).`,
-            },
-          };
-        }
-        tanggalSuratFinal = formatTanggalDMY(probe);
-        bulanFinal = getNamaBulan(probe);
-      } else {
-        return {
-          updatedList: currentList,
-          result: {
-            success: false,
-            error: `Format tanggal surat tidak dikenali (${rawTgl}).`,
-          },
-        };
-      }
+    } else if (parsedInputDate) {
+      const probe = new Date(parsedInputDate.year, parsedInputDate.month - 1, parsedInputDate.day);
+      tanggalSuratFinal = formatTanggalDMY(probe);
+      bulanFinal = getNamaBulan(probe);
     } else {
       tanggalSuratFinal = tglFormattedHariIni;
       bulanFinal = namaBulanSekarang;
     }
 
     const safeKodeUnit = (config?.kodeUnit || '6100').trim() || '6100';
-    const nomorSuratLengkap = `${payload.kodeSurat}-${nomorUrutFinal}/${safeKodeUnit}/${payload.kodeKlasifikasi}/${tahun}`;
+    const nomorSuratLengkap = `${payload.kodeSurat}-${nomorUrutFinal}/${safeKodeUnit}/${payload.kodeKlasifikasi}/${targetTahun}`;
 
     const newSurat: SuratKeluar = {
-      id: targetIndex !== -1 ? listCopy[targetIndex].id : `surat-${nomorUrutFinal}-${Date.now()}`,
+      id: targetIndex !== -1 ? listCopy[targetIndex].id : `surat-${targetTahun}-${nomorUrutFinal}-${Date.now()}`,
       nomorSuratLengkap,
       kodeSurat: payload.kodeSurat,
       nomorUrut: nomorUrutFinal,
@@ -485,8 +575,13 @@ export function processSubmitSurat(
       listCopy.push(newSurat);
     }
 
-    // Urutkan list berdasarkan nomorUrut ascending
-    listCopy.sort((a, b) => a.nomorUrut - b.nomorUrut);
+    // Urutkan list berdasarkan tahun ascending lalu nomorUrut ascending
+    listCopy.sort((a, b) => {
+      const ya = extractYearFromSurat(a) ?? 0;
+      const yb = extractYearFromSurat(b) ?? 0;
+      if (ya !== yb) return ya - yb;
+      return a.nomorUrut - b.nomorUrut;
+    });
 
     saveStoredSuratList(listCopy);
 
@@ -511,7 +606,11 @@ export function processSubmitSurat(
   }
 }
 
-export function computeStats(list: SuratKeluar[], config: AppConfig): {
+export function computeStats(
+  list: SuratKeluar[],
+  config: AppConfig,
+  targetYear: number = new Date().getFullYear()
+): {
   total: number;
   terisi: number;
   kosong: number;
@@ -520,8 +619,14 @@ export function computeStats(list: SuratKeluar[], config: AppConfig): {
   const terisi = list.filter(item => item.status === 'LENGKAP').length;
   const kosong = list.filter(item => item.status === 'KOSONG').length;
   const total = list.length;
-  const numbers = list.map(i => i.nomorUrut).filter(n => !isNaN(n));
-  const terakhir = numbers.length > 0 ? Math.max(...numbers) : config.nomorBaruMulaiDari;
+  const currentYearItems = list.filter((item) => extractYearFromSurat(item) === targetYear);
+  const yearNumbers = currentYearItems.map((i) => Number(i.nomorUrut)).filter((n) => !isNaN(n));
+  const terakhir =
+    yearNumbers.length > 0
+      ? Math.max(...yearNumbers)
+      : getStartNomorForYear(targetYear, config) - 1 > 0
+      ? getStartNomorForYear(targetYear, config) - 1
+      : 0;
 
   return {
     total,
@@ -535,21 +640,43 @@ export function updateSuratItem(
   updatedSurat: SuratKeluar,
   currentList: SuratKeluar[]
 ): SuratKeluar[] {
-  const listCopy = currentList.map(item =>
-    item.id === updatedSurat.id || item.nomorUrut === updatedSurat.nomorUrut ? updatedSurat : item
-  );
-  listCopy.sort((a, b) => a.nomorUrut - b.nomorUrut);
+  const targetYear = extractYearFromSurat(updatedSurat);
+  const listCopy = currentList.map((item) => {
+    if (item.id === updatedSurat.id) return updatedSurat;
+    if (
+      item.nomorUrut === updatedSurat.nomorUrut &&
+      targetYear !== null &&
+      extractYearFromSurat(item) === targetYear
+    ) {
+      return updatedSurat;
+    }
+    return item;
+  });
+  listCopy.sort((a, b) => {
+    const ya = extractYearFromSurat(a) ?? 0;
+    const yb = extractYearFromSurat(b) ?? 0;
+    if (ya !== yb) return ya - yb;
+    return a.nomorUrut - b.nomorUrut;
+  });
   saveStoredSuratList(listCopy);
   return listCopy;
 }
 
 export function deleteSuratItem(
   nomorUrutOrId: number | string,
-  currentList: SuratKeluar[]
+  currentList: SuratKeluar[],
+  targetYear?: number
 ): SuratKeluar[] {
-  const listCopy = currentList.filter(item =>
-    item.id !== nomorUrutOrId && item.nomorUrut !== nomorUrutOrId
-  );
+  const listCopy = currentList.filter((item) => {
+    if (typeof nomorUrutOrId === 'string') {
+      return item.id !== nomorUrutOrId;
+    }
+    if (Number(item.nomorUrut) !== Number(nomorUrutOrId)) return true;
+    if (targetYear !== undefined) {
+      return extractYearFromSurat(item) !== targetYear;
+    }
+    return false;
+  });
   saveStoredSuratList(listCopy);
   return listCopy;
 }

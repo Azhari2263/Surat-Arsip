@@ -21,8 +21,9 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
   onToast,
 }) => {
   const defaultUnitCode = config?.kodeUnit || '6100';
+  const currentYear = new Date().getFullYear();
   const [nomorSuratResmi, setNomorSuratResmi] = useState(
-    naskah.nomorSuratDipesan || `B-368/${defaultUnitCode}/${naskah.klasifikasiArsip}/2026`
+    naskah.nomorSuratDipesan || `B-1/${defaultUnitCode}/${naskah.klasifikasiArsip}/${currentYear}`
   );
   const [tanggalPenetapan, setTanggalPenetapan] = useState(
     localDateInputValue()
@@ -33,7 +34,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
   );
   const [tingkatKeamanan, setTingkatKeamanan] = useState<'Biasa' | 'Terbatas' | 'Rahasia' | 'Sangat Rahasia'>('Biasa');
   const [lokasiPenyimpanan, setLokasiPenyimpanan] = useState(
-    'Server Cloud BPS / Lemari Berkas TU Kalbar 2026'
+    `Server Cloud BPS / Lemari Berkas TU Kalbar ${currentYear}`
   );
 
   const [uploadedPdf, setUploadedPdf] = useState<{
@@ -126,8 +127,8 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto text-slate-900">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg border border-slate-100 max-h-[90dvh] overflow-y-auto text-slate-900">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -177,7 +178,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
                 type="text"
                 value={nomorSuratResmi}
                 onChange={(e) => setNomorSuratResmi(e.target.value)}
-                placeholder="Contoh: B-368/61000/PR.100/2026"
+                placeholder={`Contoh: B-1/${defaultUnitCode}/PR.100/${currentYear}`}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#1a6bb5] outline-none"
               />
             </div>
@@ -264,7 +265,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
             <div className="p-2 bg-white rounded-lg border border-teal-100 font-mono text-[11px] text-teal-900 font-semibold break-words">
               Folder Induk &gt; {extractTahun(tanggalPenetapan)} &gt; {naskah.unitKerja} &gt; {extractBulanFolder(tanggalPenetapan)} &gt; Arsip
             </div>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[11px] text-slate-500">
               Dokumen draf akan dipindahkan ke folder <strong>Arsip</strong> resmi, terhubung ke nomor surat dan Sheet ArsipDigital tanpa duplikasi.
             </p>
           </div>

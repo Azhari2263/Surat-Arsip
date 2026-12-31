@@ -76,7 +76,7 @@ export function generateWordTemplateHtml(template: TemplateNaskah): string {
 <table class="nomor-bar">
   <tr>
     <td style="width: 60%;">
-      Nomor &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: B-...../61000/...... /2026<br>
+      Nomor &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: B-...../61000/...... /${new Date().getFullYear()}<br>
       Sifat &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: Biasa / Segera<br>
       Lampiran &nbsp;&nbsp;&nbsp;&nbsp;: -<br>
       Perihal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: [Tuliskan Perihal Naskah Dinas]
