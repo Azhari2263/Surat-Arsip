@@ -16,9 +16,10 @@ import {
   Save,
   AlertTriangle,
 } from 'lucide-react';
-import { AppConfig, SuratKeluar, KodeSuratType } from '../types';
+import { AppConfig, SuratKeluar, KodeSuratType, UserProfile } from '../types';
 import { BULAN_LIST, TIM_KERJA_OPTIONS } from '../data/bpsClassifications';
 import { formatTanggalIndo, formatTanggalWaktuIndo, localDateInputValue, normalizeToDMY } from '../utils/storage';
+import { canManageRegisterRole } from '../utils/pegawaiHelper';
 import {
   DirectFileInput,
   resolveDirectFileAccess,
@@ -31,6 +32,7 @@ import { escapeCsvCell } from '../utils/securityHelpers';
 interface RegisterTableProps {
   suratList: SuratKeluar[];
   config?: AppConfig;
+  currentUser?: UserProfile | null;
   onClaimKosong?: (item: SuratKeluar) => void;
   onUpdateSurat?: (updated: SuratKeluar) => void;
   onDeleteSurat?: (item: SuratKeluar) => void;
@@ -40,11 +42,14 @@ interface RegisterTableProps {
 export const RegisterTable: React.FC<RegisterTableProps> = ({
   suratList,
   config,
+  currentUser,
   onClaimKosong,
   onUpdateSurat,
   onDeleteSurat,
   onToast,
 }) => {
+  const showActionColumn = currentUser ? canManageRegisterRole(currentUser.role) : Boolean(onUpdateSurat || onDeleteSurat || onClaimKosong);
+  const isKonseptor = currentUser?.role === 'KONSEPTOR';
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKode, setFilterKode] = useState<string>('all');
   const [filterTim, setFilterTim] = useState<string>('all');
@@ -70,6 +75,14 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
   const [editStatus, setEditStatus] = useState<'LENGKAP' | 'KOSONG'>('LENGKAP');
 
   const timKerjaFilterOptions = useMemo(() => {
+    if (isKonseptor) {
+      const set = new Set<string>();
+      if (currentUser?.unitKerja?.trim()) set.add(currentUser.unitKerja.trim());
+      suratList.forEach((s) => {
+        if (s.timKerja && s.timKerja.trim()) set.add(s.timKerja.trim());
+      });
+      return Array.from(set);
+    }
     const base =
       config?.daftarTimKerja && config.daftarTimKerja.length > 0
         ? config.daftarTimKerja
@@ -79,7 +92,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
       if (s.timKerja && s.timKerja.trim()) set.add(s.timKerja.trim());
     });
     return Array.from(set);
-  }, [config?.daftarTimKerja, suratList]);
+  }, [config?.daftarTimKerja, suratList, isKonseptor, currentUser?.unitKerja]);
 
   const filteredData = useMemo(() => {
     return suratList
@@ -342,14 +355,16 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                 <th className="py-3 px-3.5 whitespace-nowrap">Tim Kerja</th>
                 <th className="py-3 px-3.5 whitespace-nowrap">Pemohon</th>
                 <th className="py-3 px-3.5 text-center whitespace-nowrap">Status</th>
-                <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
+                {showActionColumn && (
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
+                )}
               </tr>
             </thead>
 
             <tbody className="divide-y divide-slate-100">
               {filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">
+                  <td colSpan={showActionColumn ? 11 : 10} className="py-12 text-center text-slate-500">
                     <div className="max-w-md mx-auto space-y-1">
                       <p className="font-semibold text-slate-700">
                         {suratList.length === 0
@@ -433,58 +448,60 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          {isKosong ? (
-                            onClaimKosong ? (
-                              <button
-                                onClick={() => onClaimKosong(row)}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#1a7a4a] hover:bg-[#15633c] text-white transition-colors cursor-pointer"
-                                title="Gunakan & Isi Nomor Kosong Ini"
-                              >
-                                Isi Nomor
-                              </button>
+                      {showActionColumn && (
+                        <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            {isKosong ? (
+                              onClaimKosong ? (
+                                <button
+                                  onClick={() => onClaimKosong(row)}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#1a7a4a] hover:bg-[#15633c] text-white transition-colors cursor-pointer"
+                                  title="Gunakan & Isi Nomor Kosong Ini"
+                                >
+                                  Isi Nomor
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic">Hanya Baca</span>
+                              )
                             ) : (
-                              <span className="text-[11px] text-slate-400 italic">Hanya Baca</span>
-                            )
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => setSelectedDetail(row)}
-                                className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                title="Lihat detail lengkap"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => copyRow(row)}
-                                className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                                title="Salin ringkasan"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                              </button>
-                              {onUpdateSurat && (
+                              <>
                                 <button
-                                  onClick={() => handleOpenEdit(row)}
-                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Ubah data surat ini"
+                                  onClick={() => setSelectedDetail(row)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Lihat detail lengkap"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <Eye className="w-3.5 h-3.5" />
                                 </button>
-                              )}
-                              {onDeleteSurat && (
                                 <button
-                                  onClick={() => setDeletingSurat(row)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Hapus surat ini dari database"
+                                  onClick={() => copyRow(row)}
+                                  className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                  title="Salin ringkasan"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Copy className="w-3.5 h-3.5" />
                                 </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
+                                {onUpdateSurat && (
+                                  <button
+                                    onClick={() => handleOpenEdit(row)}
+                                    className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Ubah data surat ini"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                {onDeleteSurat && (
+                                  <button
+                                    onClick={() => setDeletingSurat(row)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Hapus surat ini dari database"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

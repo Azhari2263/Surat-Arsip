@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   FileText,
   Lock,
@@ -14,11 +14,12 @@ import {
   Building,
   Eye,
 } from 'lucide-react';
-import { AppConfig, KodeSuratType, SubmitSuratPayload, SuratKeluar, UserProfile } from '../types';
+import { AppConfig, KodeSuratType, PegawaiItem, SubmitSuratPayload, SuratKeluar, UserProfile } from '../types';
 import { BULAN_LIST, DAFTAR_KLASIFIKASI_BPS, TIM_KERJA_OPTIONS, DAFTAR_TIM_KERJA } from '../data/bpsClassifications';
 import { formatTanggalIndo } from '../utils/storage';
 import { DirectFileInput } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
+import { getPegawaiByTimKerja, isPegawaiInTimKerja } from '../utils/pegawaiHelper';
 
 interface LetterFormProps {
   onSubmit: (payload: SubmitSuratPayload, simulateMonday: boolean) => Promise<boolean | void>;
@@ -28,6 +29,7 @@ interface LetterFormProps {
   nextNomorBaru: number;
   currentUser?: UserProfile | null;
   config?: AppConfig;
+  pegawaiList?: PegawaiItem[];
 }
 
 export const LetterForm: React.FC<LetterFormProps> = ({
@@ -38,6 +40,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
   nextNomorBaru,
   currentUser,
   config,
+  pegawaiList = [],
 }) => {
   // Mode: 'baru' | 'kosong'
   const [mode, setMode] = useState<'baru' | 'kosong'>('baru');
@@ -89,20 +92,39 @@ export const LetterForm: React.FC<LetterFormProps> = ({
     }
   }, [preselectedKosong]);
 
-  // Sync profile if user logs in / switches account
+  const pegawaiOptions = useMemo(
+    () => getPegawaiByTimKerja(pegawaiList, timKerja),
+    [pegawaiList, timKerja]
+  );
+
+  // Sync profile if user logs in / switches account (Tim Kerja dikunci ke akun login)
   useEffect(() => {
     if (currentUser) {
-      if (currentUser.role === 'KONSEPTOR' && currentUser.unitKerja) {
-        setTimKerja(currentUser.unitKerja);
-      }
-      if (currentUser.nama && (prevUserIdRef.current !== currentUser.id || !namaPegawai)) {
-        setNamaPegawai(currentUser.nama);
-      }
+      const userTim = (currentUser.unitKerja || '').trim();
+      setTimKerja(userTim);
       prevUserIdRef.current = currentUser.id;
     } else {
       prevUserIdRef.current = null;
+      setTimKerja('');
+      setNamaPegawai('');
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    if (pegawaiOptions.length === 0) {
+      setNamaPegawai('');
+      return;
+    }
+    const stillValid = pegawaiOptions.some(
+      (p) => p.nama.toLowerCase() === namaPegawai.trim().toLowerCase()
+    );
+    if (!stillValid) {
+      const ownMatch = pegawaiOptions.find(
+        (p) => p.nama.toLowerCase() === (currentUser?.nama || '').trim().toLowerCase()
+      );
+      setNamaPegawai(ownMatch ? ownMatch.nama : '');
+    }
+  }, [pegawaiOptions, currentUser?.nama]);
 
   // Filtered empty numbers based on month chip
   const filteredEmptyList = emptyList.filter(item => {
@@ -173,8 +195,10 @@ export const LetterForm: React.FC<LetterFormProps> = ({
       newErrors.tujuan = 'Tujuan surat wajib diisi';
     }
 
-    if (!namaPegawai.trim()) {
-      newErrors.namaPegawai = 'Nama pegawai pemohon wajib diisi';
+    if (pegawaiOptions.length === 0) {
+      newErrors.namaPegawai = `Data pegawai untuk Tim Kerja "${timKerja || '-'}" belum tersedia pada sheet Data Pegawai.`;
+    } else if (!namaPegawai.trim() || !isPegawaiInTimKerja(pegawaiList, namaPegawai, timKerja)) {
+      newErrors.namaPegawai = 'Pilih Nama Konseptor Pegawai yang valid dari dropdown Tim Kerja Anda';
     }
 
     if (!timKerja) {
@@ -702,22 +726,42 @@ export const LetterForm: React.FC<LetterFormProps> = ({
               )}
             </div>
 
-            {/* NAMA PEGAWAI */}
+            {/* NAMA PEGAWAI / NAMA KONSEPTOR PEGAWAI */}
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Nama Pegawai yang Meminta <span className="text-red-500">*</span>
+                Nama Konseptor Pegawai <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                value={namaPegawai}
-                onChange={(e) => setNamaPegawai(e.target.value)}
-                placeholder="Nama pegawai pemohon beserta gelar..."
-                className={`w-full px-3.5 py-2.5 rounded-lg border text-sm transition-all ${
-                  errors.namaPegawai
-                    ? 'border-red-500 bg-red-50/30 focus:ring-2 focus:ring-red-200'
-                    : 'border-slate-300 bg-slate-50/40 focus:bg-white focus:border-[#1a6bb5] focus:ring-2 focus:ring-blue-100'
-                }`}
-              />
+              <div className="relative">
+                <select
+                  value={namaPegawai}
+                  disabled={pegawaiOptions.length === 0}
+                  onChange={(e) => setNamaPegawai(e.target.value)}
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-sm appearance-none pr-10 transition-all ${
+                    pegawaiOptions.length === 0
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 cursor-not-allowed'
+                      : errors.namaPegawai
+                      ? 'border-red-500 bg-red-50/30 focus:ring-2 focus:ring-red-200 cursor-pointer'
+                      : 'border-slate-300 bg-slate-50/40 focus:bg-white focus:border-[#1a6bb5] focus:ring-2 focus:ring-blue-100 cursor-pointer'
+                  }`}
+                >
+                  <option value="">
+                    {pegawaiOptions.length === 0
+                      ? 'Data pegawai belum tersedia'
+                      : '— Pilih Nama Konseptor Pegawai —'}
+                  </option>
+                  {pegawaiOptions.map((p) => (
+                    <option key={p.nama} value={p.nama}>
+                      {p.nama}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" />
+              </div>
+              {pegawaiOptions.length === 0 && (
+                <p className="text-[11px] text-amber-700 font-medium mt-1">
+                  Data pegawai untuk Tim Kerja ({timKerja || '-'}) belum tersedia pada sheet Data Pegawai.
+                </p>
+              )}
               {errors.namaPegawai && (
                 <p className="text-[11px] text-red-600 font-medium mt-1">{errors.namaPegawai}</p>
               )}
@@ -727,54 +771,24 @@ export const LetterForm: React.FC<LetterFormProps> = ({
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                 <span>Tim Kerja <span className="text-red-500">*</span></span>
-                {currentUser?.role === 'KONSEPTOR' ? (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <Lock className="w-2.5 h-2.5" />
-                    <span>Terkunci Otomatis (Profil Konseptor)</span>
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                    Pilihan Dropdown
-                  </span>
-                )}
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" />
+                  <span>Terkunci dari Sesi Login</span>
+                </span>
               </label>
               <div className="relative">
-                {currentUser?.role === 'KONSEPTOR' ? (
-                  <>
-                    <input
-                      type="text"
-                      readOnly
-                      disabled
-                      value={timKerja}
-                      className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-slate-300 bg-slate-100 text-slate-800 font-bold text-sm cursor-not-allowed select-none"
-                    />
-                    <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none" />
-                  </>
-                ) : (
-                  <>
-                    <select
-                      value={timKerja}
-                      onChange={(e) => setTimKerja(e.target.value)}
-                      className={`w-full px-3.5 py-2.5 rounded-lg border text-sm appearance-none pr-10 transition-all ${
-                        errors.timKerja
-                          ? 'border-red-500 bg-red-50/30 focus:ring-2 focus:ring-red-200'
-                          : 'border-slate-300 bg-slate-50/40 focus:bg-white focus:border-[#1a6bb5] focus:ring-2 focus:ring-blue-100'
-                      }`}
-                    >
-                      <option value="">— Pilih Tim Kerja —</option>
-                      {(config?.daftarTimKerja && config.daftarTimKerja.length > 0
-                        ? config.daftarTimKerja
-                        : DAFTAR_TIM_KERJA
-                      ).map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" />
-                  </>
-                )}
+                <input
+                  type="text"
+                  readOnly
+                  disabled
+                  value={timKerja}
+                  className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-slate-300 bg-slate-100 text-slate-800 font-bold text-sm cursor-not-allowed select-none"
+                />
+                <Lock className="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none" />
               </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Tim kerja mengikuti akun login dan digunakan untuk menyaring pilihan Nama Konseptor Pegawai.
+              </p>
 
               {errors.timKerja && (
                 <p className="text-[11px] text-red-600 font-medium mt-1">{errors.timKerja}</p>

@@ -36,6 +36,7 @@ import {
   JenisNaskahDinas,
   KodeSuratType,
   NaskahDinas,
+  PegawaiItem,
   StatusNaskah,
   SuratKeluar,
   UserProfile,
@@ -57,11 +58,13 @@ import {
   isNaskahNumberIssued,
   isNaskahOwnedByKonseptor,
 } from '../utils/naskahStorage';
+import { getPegawaiByTimKerja, isPegawaiInTimKerja } from '../utils/pegawaiHelper';
 
 interface PengajuanDrafViewProps {
   currentUser: UserProfile;
   suratList: SuratKeluar[];
   naskahList?: NaskahDinas[];
+  pegawaiList?: PegawaiItem[];
   preselectedKosong?: SuratKeluar | null;
   config?: AppConfig;
   onClearPreselectedKosong?: () => void;
@@ -108,6 +111,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   currentUser,
   suratList,
   naskahList = [],
+  pegawaiList = [],
   preselectedKosong,
   config,
   onClearPreselectedKosong,
@@ -136,32 +140,39 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
     const dd = String(today.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   });
-  const [namaKonseptor, setNamaKonseptor] = useState(currentUser.nama);
+  const [namaKonseptor, setNamaKonseptor] = useState('');
+
+  // Tim Kerja diambil ketat dari sesi login agar dropdown pegawai tidak bisa diubah ke tim lain
+  const unitKerja = useMemo(() => {
+    return (currentUser.unitKerja || '').trim();
+  }, [currentUser.unitKerja]);
+
+  const pegawaiOptions = useMemo(
+    () => getPegawaiByTimKerja(pegawaiList, unitKerja),
+    [pegawaiList, unitKerja]
+  );
 
   useEffect(() => {
-    setNamaKonseptor(currentUser.nama);
-  }, [currentUser.id, currentUser.nama]);
+    if (pegawaiOptions.length === 0) {
+      setNamaKonseptor('');
+      return;
+    }
+    const stillValid = pegawaiOptions.some(
+      (p) => p.nama.toLowerCase() === namaKonseptor.trim().toLowerCase()
+    );
+    if (!stillValid) {
+      const ownMatch = pegawaiOptions.find(
+        (p) => p.nama.toLowerCase() === (currentUser.nama || '').trim().toLowerCase()
+      );
+      setNamaKonseptor(ownMatch ? ownMatch.nama : '');
+    }
+  }, [currentUser.id, currentUser.nama, pegawaiOptions]);
   const [klasifikasiArsip, setKlasifikasiArsip] = useState('VS.100');
   const [ringkasanIsi, setRingkasanIsi] = useState('');
 
   // Mode Penomoran Terintegrasi: 'baru' (Nomor Otomatis) | 'kosong' (Gunakan Slot Kosong Tersedia)
   const [modePenomoran, setModePenomoran] = useState<'baru' | 'kosong'>('baru');
   const [selectedKosongNomor, setSelectedKosongNomor] = useState<number | null>(null);
-
-  // Field Tim Kerja Konseptor: Read-Only otomatis dari profil akun login; Admin dapat memilih dari daftar dropdown
-  const [adminSelectedUnitKerja, setAdminSelectedUnitKerja] = useState<string>(() => {
-    if (currentUser.unitKerja && currentUser.unitKerja !== 'Semua Unit Kerja') {
-      return currentUser.unitKerja;
-    }
-    return 'Tim Sosial';
-  });
-
-  const unitKerja = useMemo(() => {
-    if (currentUser.role === 'KONSEPTOR') {
-      return currentUser.unitKerja || 'Tim Sosial';
-    }
-    return adminSelectedUnitKerja;
-  }, [currentUser.role, currentUser.unitKerja, adminSelectedUnitKerja]);
 
   // Penentuan Verifikator Otomatis berdasarkan Unit Kerja Akun Konseptor & Custom Mapping dari Pengaturan Spreadsheet
   const verifikatorInfo = useMemo(
@@ -310,7 +321,11 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
     const errs: { [key: string]: string } = {};
     if (!perihal.trim()) errs.perihal = 'Perihal naskah dinas wajib diisi';
     if (!tujuan.trim()) errs.tujuan = 'Tujuan surat dinas (Kepada Yth.) wajib diisi';
-    if (!namaKonseptor.trim()) errs.namaKonseptor = 'Nama konseptor pegawai wajib diisi';
+    if (pegawaiOptions.length === 0) {
+      errs.namaKonseptor = `Data pegawai untuk Tim Kerja "${unitKerja || '-'}" belum tersedia pada sheet Data Pegawai.`;
+    } else if (!namaKonseptor.trim() || !isPegawaiInTimKerja(pegawaiList, namaKonseptor, unitKerja)) {
+      errs.namaKonseptor = 'Pilih Nama Konseptor Pegawai yang valid dari dropdown Tim Kerja Anda';
+    }
     if (!klasifikasiArsip.trim()) errs.klasifikasiArsip = 'Kode klasifikasi arsip wajib diisi';
     if (modePenomoran === 'kosong' && !selectedKosongNomor) {
       errs.selectedKosongNomor = 'Pilih salah satu nomor urut kosong yang tersedia';
@@ -1238,57 +1253,23 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
                     <span>Tim Kerja Konseptor</span>
-                    {currentUser.role === 'KONSEPTOR' ? (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5" />
-                        <span>Terkunci Otomatis (Profil Akun)</span>
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                        Pilihan Dropdown
-                      </span>
-                    )}
+                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>Terkunci dari Sesi Login</span>
+                    </span>
                   </label>
                   <div className="relative">
-                    {currentUser.role === 'KONSEPTOR' ? (
-                      <>
-                        <input
-                          type="text"
-                          readOnly
-                          disabled
-                          value={unitKerja}
-                          className="w-full h-10 px-3.5 pr-10 rounded-xl border border-slate-300 bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm cursor-not-allowed select-none"
-                        />
-                        <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                      </>
-                    ) : (
-                      <select
-                        value={unitKerja}
-                        onChange={(e) => setAdminSelectedUnitKerja(e.target.value)}
-                        className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-xs sm:text-sm focus:border-[#0f4c82] outline-none"
-                      >
-                        {(() => {
-                          const baseList: string[] =
-                            config?.daftarTimKerja && config.daftarTimKerja.length > 0
-                              ? config.daftarTimKerja
-                              : TIM_KERJA_OPTIONS;
-                          const options =
-                            unitKerja && !baseList.includes(unitKerja)
-                              ? [unitKerja, ...baseList]
-                              : baseList;
-                          return options.map((tim) => (
-                            <option key={tim} value={tim}>
-                              {tim}
-                            </option>
-                          ));
-                        })()}
-                      </select>
-                    )}
+                    <input
+                      type="text"
+                      readOnly
+                      disabled
+                      value={unitKerja}
+                      className="w-full h-10 px-3.5 pr-10 rounded-xl border border-slate-300 bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm cursor-not-allowed select-none"
+                    />
+                    <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    {currentUser.role === 'KONSEPTOR'
-                      ? `Tim kerja terisi otomatis dari profil akun Anda (${currentUser.username}) dan tidak dapat diubah secara manual.`
-                      : 'Pilih tim kerja pengaju dari daftar tim kerja resmi BPS Kalbar.'}
+                    Tim kerja terisi otomatis dari profil akun Anda ({currentUser.username}) dan menjadi dasar penyaringan dropdown Nama Konseptor Pegawai.
                   </p>
                 </div>
 
@@ -1317,14 +1298,33 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                   <label className="block font-bold text-slate-700 mb-1.5">
                     Nama Konseptor Pegawai <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={namaKonseptor}
+                    disabled={pegawaiOptions.length === 0}
                     onChange={(e) => setNamaKonseptor(e.target.value)}
-                    placeholder="Nama lengkap penyusun naskah"
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 outline-none transition-all"
-                  />
+                    className={`w-full h-10 px-3.5 rounded-xl border text-xs sm:text-sm outline-none transition-all ${
+                      pegawaiOptions.length === 0
+                        ? 'border-amber-300 bg-amber-50 text-amber-800 cursor-not-allowed'
+                        : 'border-slate-300 bg-white text-slate-800 focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 cursor-pointer'
+                    }`}
+                  >
+                    <option value="">
+                      {pegawaiOptions.length === 0
+                        ? 'Data pegawai belum tersedia'
+                        : '— Pilih Nama Konseptor Pegawai —'}
+                    </option>
+                    {pegawaiOptions.map((p) => (
+                      <option key={p.nama} value={p.nama}>
+                        {p.nama}
+                      </option>
+                    ))}
+                  </select>
+                  {pegawaiOptions.length === 0 && (
+                    <p className="text-amber-700 text-[11px] mt-1 font-medium">
+                      Data pegawai untuk Tim Kerja ({unitKerja || '-'}) belum tersedia pada sheet Data Pegawai.
+                    </p>
+                  )}
                   {errors.namaKonseptor && (
                     <p className="text-red-600 text-[11px] mt-1 font-medium">{errors.namaKonseptor}</p>
                   )}

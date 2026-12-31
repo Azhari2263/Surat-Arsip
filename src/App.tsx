@@ -8,6 +8,7 @@ import {
   DriveArchiveFile,
   JenisNaskahDinas,
   NaskahDinas,
+  PegawaiItem,
   ReferensiPedomanData,
   RiwayatPenghapusanAudit,
   SubmitResult,
@@ -16,6 +17,12 @@ import {
   TipeAktivitas,
   UserProfile,
 } from './types';
+import {
+  canManageRegisterRole,
+  clearStoredPegawaiList,
+  getStoredPegawaiList,
+  saveStoredPegawaiList,
+} from './utils/pegawaiHelper';
 import {
   computeStats,
   getNextNomorBaru,
@@ -387,6 +394,7 @@ export default function App() {
   const [naskahList, setNaskahList] = useState<NaskahDinas[]>(getStoredNaskahList);
   const [arsipSheetList, setArsipSheetList] = useState<ArsipDigitalRecord[]>([]);
   const [driveFilesList, setDriveFilesList] = useState<DriveArchiveFile[]>([]);
+  const [pegawaiList, setPegawaiList] = useState<PegawaiItem[]>(getStoredPegawaiList);
   const [referensiData, setReferensiData] = useState<ReferensiPedomanData>(getStoredReferensiData);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -658,6 +666,10 @@ export default function App() {
           }
           if (Array.isArray(res.driveFiles)) {
             setDriveFilesList(res.driveFiles);
+          }
+          if (Array.isArray(res.pegawaiList)) {
+            setPegawaiList(res.pegawaiList);
+            saveStoredPegawaiList(res.pegawaiList);
           }
         }
 
@@ -1019,6 +1031,8 @@ export default function App() {
     previousNaskahMapRef.current = new Map();
     serverNextNomorRef.current = undefined;
     clearAuthSessionStorage();
+    clearStoredPegawaiList();
+    setPegawaiList([]);
     resetSensitiveTransientState();
     setCurrentUser(null);
     setSessionExpiredMessage(reasonText);
@@ -1090,6 +1104,38 @@ export default function App() {
 
   const isPrivilegedDriveRole =
     currentUser?.role === 'ADMIN' || currentUser?.role === 'ARSIPARIS';
+  const canManageRegister = canManageRegisterRole(currentUser?.role);
+
+  // Defense-in-depth RBAC scoping untuk Buku Register (selain filtering di backend GAS)
+  const scopedSuratListForRegister = useMemo(() => {
+    if (!currentUser) return [];
+    if (currentUser.role === 'ADMIN' || currentUser.role.startsWith('VERIFIKATOR_')) {
+      return suratList;
+    }
+    if (currentUser.role === 'KONSEPTOR') {
+      const allowedNo = new Set<string>();
+      const allowedUrut = new Set<string>();
+      visibleNaskahList.forEach((n) => {
+        if (n.nomorSuratDipesan) allowedNo.add(n.nomorSuratDipesan.trim().toLowerCase());
+        if (n.dokumenFinal?.nomorSuratResmi) allowedNo.add(n.dokumenFinal.nomorSuratResmi.trim().toLowerCase());
+        if (n.nomorUrutSurat) allowedUrut.add(String(n.nomorUrutSurat).trim());
+      });
+      const reqNameLower = (currentUser.nama || '').trim().toLowerCase();
+      const reqUserLower = (currentUser.username || '').trim().toLowerCase();
+      return suratList.filter((s) => {
+        const noKey = (s.nomorSuratLengkap || '').trim().toLowerCase();
+        const urutKey = String(s.nomorUrut ?? '').trim();
+        const pegKey = (s.namaPegawai || '').trim().toLowerCase();
+        if (noKey && allowedNo.has(noKey)) return true;
+        if (urutKey && allowedUrut.has(urutKey) && s.status !== 'KOSONG') return true;
+        if (pegKey && ((reqNameLower && pegKey === reqNameLower) || (reqUserLower && pegKey === reqUserLower))) {
+          return true;
+        }
+        return false;
+      });
+    }
+    return suratList;
+  }, [currentUser, suratList, visibleNaskahList]);
 
   // Gabungkan NaskahDinas, Sheet ArsipDigital, dan Drive Archive Files agar Arsip Digital selalu sinkron dan lengkap
   // Tautan/ID Google Drive & driveFilesList hanya dibagikan ke ADMIN dan ARSIPARIS
@@ -2275,6 +2321,10 @@ export default function App() {
         if (Array.isArray(res.driveFiles)) {
           setDriveFilesList(res.driveFiles);
         }
+        if (Array.isArray(res.pegawaiList)) {
+          setPegawaiList(res.pegawaiList);
+          saveStoredPegawaiList(res.pegawaiList);
+        }
         if (Array.isArray(res.userList) && res.userList.length > 0) {
           setUserList(res.userList);
           saveStoredUserList(res.userList);
@@ -2485,8 +2535,8 @@ export default function App() {
   // PENOMORAN SURAT HANDLERS (CRUD)
   // ══════════════════════════════════════════════════════════════════
   const handleUpdateSurat = (updated: SuratKeluar) => {
-    if (currentUser?.role === 'VIEWER') {
-      showToast('✕ Akun Viewer hanya memiliki akses baca (read-only).');
+    if (!canManageRegisterRole(currentUser?.role)) {
+      showToast('✕ Hanya Administrator dan Verifikator yang berwenang mengubah data Buku Register.');
       return;
     }
     const nextList = updateSuratItem(updated, suratList);
@@ -2498,8 +2548,8 @@ export default function App() {
   };
 
   const handleDeleteSurat = (item: SuratKeluar) => {
-    if (currentUser?.role === 'VIEWER') {
-      showToast('✕ Akun Viewer hanya memiliki akses baca (read-only).');
+    if (!canManageRegisterRole(currentUser?.role)) {
+      showToast('✕ Hanya Administrator dan Verifikator yang berwenang menghapus data Buku Register.');
       return;
     }
     const nextList = deleteSuratItem(item.id, suratList);
@@ -2899,6 +2949,7 @@ export default function App() {
             currentUser={currentUser}
             suratList={suratList}
             naskahList={visibleNaskahList}
+            pegawaiList={pegawaiList}
             preselectedKosong={preselectedKosong}
             config={config}
             onClearPreselectedKosong={() => setPreselectedKosong(null)}
@@ -3050,11 +3101,12 @@ export default function App() {
             {/* Penomoran Sub-Views */}
             {penomoranSubTab === 'register' && (
               <RegisterTable
-                suratList={suratList}
+                suratList={scopedSuratListForRegister}
                 config={config}
-                onClaimKosong={currentUser.role !== 'VIEWER' ? handleClaimKosong : undefined}
-                onUpdateSurat={currentUser.role !== 'VIEWER' ? handleUpdateSurat : undefined}
-                onDeleteSurat={currentUser.role !== 'VIEWER' ? handleDeleteSurat : undefined}
+                currentUser={currentUser}
+                onClaimKosong={canManageRegister ? handleClaimKosong : undefined}
+                onUpdateSurat={canManageRegister ? handleUpdateSurat : undefined}
+                onDeleteSurat={canManageRegister ? handleDeleteSurat : undefined}
                 onToast={showToast}
               />
             )}
@@ -3086,6 +3138,7 @@ export default function App() {
                     nextNomorBaru={nextNomorBaru}
                     currentUser={currentUser}
                     config={config}
+                    pegawaiList={pegawaiList}
                   />
                 </div>
                 <div className="lg:col-span-4">

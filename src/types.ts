@@ -38,6 +38,11 @@ export interface AppConfig {
   updatedBy?: string;
 }
 
+export interface PegawaiItem {
+  nama: string;
+  timKerja: string;
+}
+
 export interface PengaturanItemSpreadsheet {
   kunci: string;
   nilai: string;

@@ -4,6 +4,7 @@ import {
   DokumenFinal,
   DriveArchiveFile,
   NaskahDinas,
+  PegawaiItem,
   ReferensiPedomanData,
   SuratKeluar,
   UserProfile,
@@ -29,6 +30,7 @@ const SHEET_USERS = "Pengguna";
 const SHEET_CONFIG = "Pengaturan";
 const SHEET_LOG = "LogAktivitas";
 const SHEET_REFERENSI = "ReferensiPedoman";
+const SHEET_PEGAWAI = "Data Pegawai";
 const NOMOR_BARU_MULAI_DARI = 367;
 const KODE_UNIT = "6100";
 
@@ -57,10 +59,35 @@ function doGet(e) {
       role: String((e && e.parameter && e.parameter.requesterRole) || ""),
       id: String((e && e.parameter && e.parameter.requesterId) || ""),
       username: String((e && e.parameter && e.parameter.requesterUsername) || ""),
-      nama: String((e && e.parameter && e.parameter.requesterName) || "")
+      nama: String((e && e.parameter && e.parameter.requesterName) || ""),
+      unitKerja: String((e && e.parameter && e.parameter.requesterUnitKerja) || "")
     };
     return ContentService.createTextOutput(JSON.stringify(getAllData(targetSsId, requester)))
       .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === "getDataPegawai") {
+    const requester = {
+      role: String((e && e.parameter && e.parameter.requesterRole) || ""),
+      id: String((e && e.parameter && e.parameter.requesterId) || ""),
+      username: String((e && e.parameter && e.parameter.requesterUsername) || ""),
+      nama: String((e && e.parameter && e.parameter.requesterName) || ""),
+      unitKerja: String((e && e.parameter && e.parameter.requesterUnitKerja) || "")
+    };
+    const ssPeg = getSpreadsheet(targetSsId);
+    const reqInfo = resolveAuthoritativeRequester_(ssPeg, requester);
+    if (!reqInfo.role) {
+      return ContentService.createTextOutput(JSON.stringify({
+        success: false,
+        pegawaiList: [],
+        error: "Akses ditolak: Anda harus login untuk memuat data pegawai."
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      success: true,
+      pegawaiList: getDataPegawaiForRequester_(ssPeg, reqInfo),
+      unitKerja: reqInfo.unitKerja
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === "getConfig") {
@@ -164,11 +191,32 @@ function doPost(e) {
         role: String(payload.requesterRole || ""),
         id: String(payload.requesterId || ""),
         username: String(payload.requesterUsername || ""),
-        nama: String(payload.requesterName || "")
+        nama: String(payload.requesterName || ""),
+        unitKerja: String(payload.requesterUnitKerja || "")
       };
       const res = getAllData(targetSsId, requester);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === "getDataPegawai") {
+      const requester = {
+        role: String(payload.requesterRole || ""),
+        id: String(payload.requesterId || ""),
+        username: String(payload.requesterUsername || ""),
+        nama: String(payload.requesterName || ""),
+        unitKerja: String(payload.requesterUnitKerja || "")
+      };
+      const ssPeg = getSpreadsheet(targetSsId);
+      const reqInfo = resolveAuthoritativeRequester_(ssPeg, requester);
+      if (!reqInfo.role) {
+        return denyRole("Akses ditolak: Anda harus login untuk memuat data pegawai.");
+      }
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        pegawaiList: getDataPegawaiForRequester_(ssPeg, reqInfo),
+        unitKerja: reqInfo.unitKerja
+      })).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "getConfig") {
@@ -206,22 +254,44 @@ function doPost(e) {
     }
 
     // 2. Surat Keluar (Submit Baru / Update / Hapus)
+    const postRequester = {
+      role: reqRole,
+      id: String(payload.requesterId || ""),
+      username: String(payload.requesterUsername || ""),
+      nama: String(payload.requesterName || ""),
+      unitKerja: String(payload.requesterUnitKerja || "")
+    };
+    const postSs = getSpreadsheet(targetSsId);
+    const authReq = resolveAuthoritativeRequester_(postSs, postRequester);
+    const effectiveRole = authReq.role || reqRole;
+
     if (action === "submitSurat") {
-      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
-      const res = submitSurat(payload.data || payload, targetSsId);
+      if (!effectiveRole || effectiveRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
+      const suratPayload = payload.data || payload;
+      const pegCheck = validatePegawaiForRequester_(postSs, suratPayload.namaPegawai, authReq);
+      if (!pegCheck.ok) {
+        return denyRole(pegCheck.error);
+      }
+      suratPayload.namaPegawai = pegCheck.nama;
+      suratPayload.timKerja = pegCheck.timKerja;
+      const res = submitSurat(suratPayload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "updateSurat") {
-      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
+      if (!canManageRegisterRole_(effectiveRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator dan Verifikator yang berwenang mengubah data Buku Register.");
+      }
       const res = recordSuratKeluar(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
     if (action === "deleteSurat") {
-      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
+      if (!canManageRegisterRole_(effectiveRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator dan Verifikator yang berwenang menghapus data Buku Register.");
+      }
       const res = deleteSuratKeluar(payload.data || payload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -229,8 +299,18 @@ function doPost(e) {
 
     // 3. Naskah Dinas (Tambah / Ubah / Hapus)
     if (action === "saveNaskah" || action === "updateNaskah") {
-      if (!reqRole || reqRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
-      const res = recordNaskahDinas(payload.data || payload, targetSsId);
+      if (!effectiveRole || effectiveRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
+      const naskahPayload = payload.data || payload;
+      const isExistingNaskah = isExistingNaskahInSheet_(postSs, naskahPayload);
+      if (action === "saveNaskah" && !isExistingNaskah) {
+        const pegCheck = validatePegawaiForRequester_(postSs, naskahPayload.namaKonseptor, authReq);
+        if (!pegCheck.ok) {
+          return denyRole(pegCheck.error);
+        }
+        naskahPayload.namaKonseptor = pegCheck.nama;
+        naskahPayload.unitKerja = authReq.unitKerja || pegCheck.timKerja;
+      }
+      const res = recordNaskahDinas(naskahPayload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
     }
@@ -1599,9 +1679,158 @@ function isAdminRole_(role) {
   return String(role || "").trim().toUpperCase() === "ADMIN";
 }
 
+function isVerifierRole_(role) {
+  return String(role || "").trim().toUpperCase().indexOf("VERIFIKATOR_") === 0;
+}
+
+function canManageRegisterRole_(role) {
+  return isAdminRole_(role) || isVerifierRole_(role);
+}
+
 function isPrivilegedArchiveRole_(role) {
   const upper = String(role || "").trim().toUpperCase();
   return upper === "ADMIN" || upper === "ARSIPARIS";
+}
+
+function normalizeTimKerjaGas_(val) {
+  return String(val || "").trim().replace(/\\s+/g, " ").toLowerCase();
+}
+
+function extractTimKerjaCoreGas_(val) {
+  return normalizeTimKerjaGas_(val)
+    .replace(/^tim kerja statistik\\s+/, "")
+    .replace(/^tim kerja\\s+/, "")
+    .replace(/^tim\\s+/, "")
+    .replace(/^statistik\\s+/, "")
+    .trim();
+}
+
+function isSameTimKerjaGas_(a, b) {
+  const na = normalizeTimKerjaGas_(a);
+  const nb = normalizeTimKerjaGas_(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const ca = extractTimKerjaCoreGas_(na);
+  const cb = extractTimKerjaCoreGas_(nb);
+  return Boolean(ca && cb && ca === cb);
+}
+
+function resolveAuthoritativeRequester_(ss, requester) {
+  const req = requester || {};
+  const fallback = {
+    role: String(req.role || "").trim().toUpperCase(),
+    id: String(req.id || "").trim(),
+    username: String(req.username || "").trim().toLowerCase(),
+    nama: String(req.nama || "").trim(),
+    unitKerja: String(req.unitKerja || "").trim(),
+    found: false
+  };
+  if (!ss) return fallback;
+  const sheetUsers = ss.getSheetByName(SHEET_USERS);
+  if (!sheetUsers || sheetUsers.getLastRow() <= 1) return fallback;
+  const rows = sheetUsers.getRange(2, 1, sheetUsers.getLastRow() - 1, 11).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    const rId = String(rows[i][0] || "").trim();
+    const rUser = String(rows[i][1] || "").trim().toLowerCase();
+    const idMatch = fallback.id && rId && rId === fallback.id;
+    const userMatch = fallback.username && rUser && rUser === fallback.username;
+    if (idMatch || userMatch) {
+      return {
+        role: String(rows[i][7] || fallback.role).trim().toUpperCase(),
+        id: rId,
+        username: rUser,
+        nama: String(rows[i][4] || fallback.nama).trim(),
+        unitKerja: String(rows[i][6] || fallback.unitKerja).trim(),
+        found: true
+      };
+    }
+  }
+  return fallback;
+}
+
+function getDataPegawai_(ss) {
+  if (!ss) return [];
+  const sheet = ss.getSheetByName(SHEET_PEGAWAI);
+  if (!sheet || sheet.getLastRow() <= 1) return [];
+  const lastCol = Math.max(2, sheet.getLastColumn ? sheet.getLastColumn() : 2);
+  const allRows = sheet.getRange(1, 1, sheet.getLastRow(), lastCol).getValues();
+  if (allRows.length <= 1) return [];
+  const headers = allRows[0].map(function(h) { return String(h || "").trim().toLowerCase(); });
+  let namaIdx = headers.findIndex(function(h) { return h.indexOf("nama") !== -1; });
+  let timIdx = headers.findIndex(function(h) { return h.indexOf("tim") !== -1 || h.indexOf("unit") !== -1; });
+  if (namaIdx === -1) namaIdx = 0;
+  if (timIdx === -1) timIdx = 1;
+  const out = [];
+  for (let i = 1; i < allRows.length; i++) {
+    const nama = String(allRows[i][namaIdx] || "").trim();
+    const timKerja = String(allRows[i][timIdx] || "").trim();
+    if (!nama || !timKerja) continue;
+    out.push({ nama: nama, timKerja: timKerja });
+  }
+  return out;
+}
+
+function getDataPegawaiForRequester_(ss, reqInfo) {
+  const unitKerja = String((reqInfo && reqInfo.unitKerja) || "").trim();
+  if (!unitKerja) return [];
+  const all = getDataPegawai_(ss);
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    if (!isSameTimKerjaGas_(all[i].timKerja, unitKerja)) continue;
+    const key = all[i].nama.toLowerCase();
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push({ nama: all[i].nama, timKerja: all[i].timKerja });
+  }
+  out.sort(function(a, b) { return a.nama.localeCompare(b.nama); });
+  return out;
+}
+
+function validatePegawaiForRequester_(ss, submittedNama, reqInfo) {
+  const cleanNama = String(submittedNama || "").trim();
+  if (!cleanNama) {
+    return { ok: false, error: "Nama konseptor pegawai wajib dipilih dari daftar Data Pegawai." };
+  }
+  const unitKerja = String((reqInfo && reqInfo.unitKerja) || "").trim();
+  if (!unitKerja) {
+    return { ok: false, error: "Tim Kerja akun Anda belum terkonfigurasi. Hubungi Administrator." };
+  }
+  const all = getDataPegawai_(ss);
+  const teamPegawai = getDataPegawaiForRequester_(ss, reqInfo);
+  if (teamPegawai.length === 0) {
+    return { ok: false, error: "Data pegawai untuk Tim Kerja (" + unitKerja + ") belum tersedia pada sheet Data Pegawai." };
+  }
+  const lower = cleanNama.toLowerCase();
+  const matchedInTeam = teamPegawai.find(function(p) { return p.nama.toLowerCase() === lower; });
+  if (matchedInTeam) {
+    return { ok: true, nama: matchedInTeam.nama, timKerja: matchedInTeam.timKerja };
+  }
+  const existsOtherTeam = all.some(function(p) { return p.nama.toLowerCase() === lower; });
+  if (existsOtherTeam) {
+    return { ok: false, error: "Akses ditolak: Nama pegawai yang dipilih bukan berasal dari Tim Kerja akun Anda (" + unitKerja + ")." };
+  }
+  return { ok: false, error: "Nama konseptor pegawai tidak terdaftar pada sheet Data Pegawai." };
+}
+
+function isExistingNaskahInSheet_(ss, naskah) {
+  if (!ss || !naskah) return false;
+  const sheet = ss.getSheetByName(SHEET_NASKAH);
+  if (!sheet || sheet.getLastRow() <= 1) return false;
+  const targetId = String(naskah.id || "").trim();
+  const targetReg = String(naskah.nomorRegistrasi || "").trim();
+  if (!targetId && !targetReg) return false;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 12).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (targetReg && String(rows[i][0] || "").trim() === targetReg) return true;
+    if (targetId && rows[i][11]) {
+      try {
+        const d = JSON.parse(String(rows[i][11]));
+        if (d && String(d.id || "").trim() === targetId) return true;
+      } catch (e) {}
+    }
+  }
+  return false;
 }
 
 function stripDriveMetadataFromNaskah_(item, stripDraftToo) {
@@ -1670,7 +1899,8 @@ function getConfigDataForRequester_(customSs, reqRole) {
  */
 function getAllData(customSs, requester) {
   const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
-  const reqRole = String((requester && requester.role) || "").trim().toUpperCase();
+  const authReq = resolveAuthoritativeRequester_(ss, requester);
+  const reqRole = authReq.role;
   const isAuthenticatedRequester = Boolean(reqRole);
   const isAdmin = isAdminRole_(reqRole);
   const isPrivilegedArchive = isPrivilegedArchiveRole_(reqRole);
@@ -1837,7 +2067,7 @@ function getAllData(customSs, requester) {
     } catch (e) {}
   }
 
-  const rawNaskahList = filterNaskahListByRequester_(allNaskahList, requester, customPemetaan);
+  const rawNaskahList = filterNaskahListByRequester_(allNaskahList, authReq, customPemetaan);
   const naskahList = isPrivilegedArchive
     ? rawNaskahList
     : rawNaskahList.map(function(item) {
@@ -1954,13 +2184,48 @@ function getAllData(customSs, requester) {
   // Baca Referensi & Pedoman dari Sheet Khusus ReferensiPedoman
   const referensiData = getReferensiDataFromSheet_(ss, configRes && configRes.config);
 
+  // Saring Buku Register berdasarkan role:
+  // - Admin & Verifikator: seluruh data dari semua Tim Kerja
+  // - Konseptor: hanya data milik akun Konseptor yang sedang login
+  let scopedSuratList = suratList;
+  if (!isAuthenticatedRequester) {
+    scopedSuratList = [];
+  } else if (reqRole === "KONSEPTOR") {
+    const allowedNo = {};
+    const allowedUrut = {};
+    rawNaskahList.forEach(function(n) {
+      if (n.nomorSuratDipesan) allowedNo[String(n.nomorSuratDipesan).trim().toLowerCase()] = true;
+      if (n.dokumenFinal && n.dokumenFinal.nomorSuratResmi) {
+        allowedNo[String(n.dokumenFinal.nomorSuratResmi).trim().toLowerCase()] = true;
+      }
+      if (n.nomorUrutSurat) allowedUrut[String(n.nomorUrutSurat).trim()] = true;
+    });
+    const reqNameLower = String(authReq.nama || "").trim().toLowerCase();
+    const reqUserLower = String(authReq.username || "").trim().toLowerCase();
+    scopedSuratList = suratList.filter(function(s) {
+      const noKey = String(s.nomorSuratLengkap || "").trim().toLowerCase();
+      const urutKey = String(s.nomorUrut || "").trim();
+      const pegKey = String(s.namaPegawai || "").trim().toLowerCase();
+      if (noKey && allowedNo[noKey]) return true;
+      if (urutKey && allowedUrut[urutKey] && String(s.status || "").toUpperCase() !== "KOSONG") return true;
+      if (pegKey && ((reqNameLower && pegKey === reqNameLower) || (reqUserLower && pegKey === reqUserLower))) {
+        return true;
+      }
+      return false;
+    });
+  }
+
+  // Ambil Data Pegawai yang SUDAH disaring sesuai Tim Kerja akun yang sedang login
+  const pegawaiList = isAuthenticatedRequester ? getDataPegawaiForRequester_(ss, authReq) : [];
+
   return {
     success: true,
-    suratList: isAuthenticatedRequester ? suratList : [],
+    suratList: isAuthenticatedRequester ? scopedSuratList : [],
     naskahList: isAuthenticatedRequester ? naskahList : [],
     nextNomorRegistrasi: isAuthenticatedRequester ? nextNomorRegistrasi : "",
     arsipList: isAuthenticatedRequester ? scopedArsipList : [],
     driveFiles: isPrivilegedArchive ? driveFiles : [],
+    pegawaiList: pegawaiList,
     userList: safeUserList,
     configData: safeConfigData,
     configItems: isAdmin ? configRes.items : [],
@@ -3333,6 +3598,30 @@ function getStoredRequesterRole(): string {
   }
 }
 
+function getStoredRequesterContext(): {
+  role: string;
+  id: string;
+  username: string;
+  nama: string;
+  unitKerja: string;
+} {
+  try {
+    const raw = localStorage.getItem('bps_kalbar_active_user_v1');
+    if (!raw) return { role: '', id: '', username: '', nama: '', unitKerja: '' };
+    const parsed = JSON.parse(raw);
+    const u = parsed?.user || parsed || {};
+    return {
+      role: String(u?.role || '').trim().toUpperCase(),
+      id: String(u?.id || '').trim(),
+      username: String(u?.username || '').trim(),
+      nama: String(u?.nama || '').trim(),
+      unitKerja: String(u?.unitKerja || '').trim(),
+    };
+  } catch {
+    return { role: '', id: '', username: '', nama: '', unitKerja: '' };
+  }
+}
+
 /**
  * Mengirim aksi ke Apps Script Web App
  */
@@ -3354,7 +3643,8 @@ export async function sendAppsScriptAction(
         ? sanitizeNaskahForSheet(data as NaskahDinas)
         : data;
 
-    const requesterRole = String(requesterRoleOverride || getStoredRequesterRole() || '').trim().toUpperCase();
+    const reqCtx = getStoredRequesterContext();
+    const requesterRole = String(requesterRoleOverride || reqCtx.role || '').trim().toUpperCase();
 
     const response = await fetch(url, {
       method: 'POST',
@@ -3366,6 +3656,10 @@ export async function sendAppsScriptAction(
         data: sanitizedData,
         spreadsheetId: config.spreadsheetId,
         requesterRole,
+        requesterId: reqCtx.id,
+        requesterUsername: reqCtx.username,
+        requesterName: reqCtx.nama,
+        requesterUnitKerja: reqCtx.unitKerja,
       }),
     });
 
@@ -3434,6 +3728,7 @@ export async function fetchSpreadsheetData(
   nextNomorRegistrasi?: string;
   arsipList?: ArsipDigitalRecord[];
   driveFiles?: DriveArchiveFile[];
+  pegawaiList?: PegawaiItem[];
   userList?: UserProfile[];
   remoteConfig?: Partial<AppConfig>;
   referensiData?: Partial<ReferensiPedomanData>;
@@ -3574,6 +3869,14 @@ export async function fetchSpreadsheetData(
       nextNomorRegistrasi: json.nextNomorRegistrasi ? String(json.nextNomorRegistrasi) : undefined,
       arsipList: Array.isArray(json.arsipList) ? json.arsipList : [],
       driveFiles: Array.isArray(json.driveFiles) ? json.driveFiles : [],
+      pegawaiList: Array.isArray(json.pegawaiList)
+        ? json.pegawaiList
+            .map((p: any) => ({
+              nama: String(p?.nama || '').trim(),
+              timKerja: String(p?.timKerja || '').trim(),
+            }))
+            .filter((p: PegawaiItem) => Boolean(p.nama && p.timKerja))
+        : [],
       userList: Array.isArray(json.userList)
         ? json.userList.map((u: UserProfile) =>
             u.role === 'KONSEPTOR' ? { ...u, nip: undefined } : u
@@ -3591,7 +3894,7 @@ export async function fetchSpreadsheetData(
         authUser.id || ''
       )}&requesterUsername=${encodeURIComponent(authUser.username || '')}&requesterName=${encodeURIComponent(
         authUser.nama || ''
-      )}`
+      )}&requesterUnitKerja=${encodeURIComponent(authUser.unitKerja || '')}`
     : '';
 
   const executeFetchWithUrl = async (targetUrl: string, discoveredUrl?: string) => {
@@ -3632,6 +3935,7 @@ export async function fetchSpreadsheetData(
                 requesterId: authUser.id || '',
                 requesterUsername: authUser.username || '',
                 requesterName: authUser.nama || '',
+                requesterUnitKerja: authUser.unitKerja || '',
               }
             : {}),
           t: Date.now(),
