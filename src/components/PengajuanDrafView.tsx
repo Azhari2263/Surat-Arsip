@@ -58,7 +58,7 @@ import {
   isNaskahNumberIssued,
   isNaskahOwnedByKonseptor,
 } from '../utils/naskahStorage';
-import { getPegawaiByTimKerja, isPegawaiInTimKerja } from '../utils/pegawaiHelper';
+import { getPegawaiByTimKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
 
 interface PengajuanDrafViewProps {
   currentUser: UserProfile;
@@ -144,7 +144,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
 
   // Tim Kerja diambil ketat dari sesi login agar dropdown pegawai tidak bisa diubah ke tim lain
   const unitKerja = useMemo(() => {
-    return (currentUser.unitKerja || '').trim();
+    return resolveCanonicalTimKerja(currentUser.unitKerja);
   }, [currentUser.unitKerja]);
 
   const pegawaiOptions = useMemo(

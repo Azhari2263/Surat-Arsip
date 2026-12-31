@@ -1676,7 +1676,7 @@ function migrateTimKerjaPengguna(customSs) {
       for (let i = 0; i < rows.length; i++) {
         const curUnit = String(rows[i][6] || "").trim();
         const curRole = String(rows[i][7] || "").trim().toUpperCase();
-        const mappedUnit = mapping[curUnit.toLowerCase()];
+        const mappedUnit = mapping[curUnit.toLowerCase()] || resolveCanonicalTimKerjaGas_(curUnit);
         if (mappedUnit && mappedUnit !== curUnit) {
           sheetUsers.getRange(i + 2, 7).setValue(mappedUnit);
           updatedUsers++;
@@ -1818,6 +1818,42 @@ function extractTimKerjaCoreGas_(val) {
     .trim();
 }
 
+function resolveCanonicalTimKerjaGas_(val) {
+  const raw = String(val || "").trim().replace(/\\s+/g, " ");
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  const core = extractTimKerjaCoreGas_(lower);
+  const rules = [
+    [["sumber daya manusia, hukum dan organisasi", "sumber daya manusia", "sdm dan hukum", "sdm dan keuangan", "tim sdm", "sdm"], "Sumber Daya Manusia, Hukum dan Organisasi"],
+    [["keuangan dan barang milik negara", "tim keuangan", "keuangan", "bmn", "barang milik negara"], "Keuangan dan Barang Milik Negara"],
+    [["perencanaan dan kerja sama", "tim perencanaan", "perencanaan", "kerja sama"], "Perencanaan dan Kerja Sama"],
+    [["neraca dan analisis statistik", "tim neraca", "neraca wilayah", "neraca"], "Neraca dan Analisis Statistik"],
+    [["statistik distribusi dan jasa", "statistik distribusi", "tim distribusi", "distribusi"], "Statistik Distribusi dan Jasa"],
+    [["statistik sosial", "tim sosial", "sosial"], "Statistik Sosial"],
+    [["statistik produksi", "tim produksi", "produksi"], "Statistik Produksi"],
+    [["diseminasi dan pemberdayaan statistik", "diseminasi", "pemberdayaan statistik"], "Diseminasi dan Pemberdayaan Statistik"],
+    [["evaluasi penyelenggaraan dan penjaminan kualitas statistik", "penjaminan kualitas", "evaluasi penyelenggaraan", "evaluasi"], "Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik"],
+    [["pengolahan data dan teknologi informasi", "teknologi informasi", "pengolahan data", "ipds dan tim umum", "tim ipds", "ipds"], "Pengolahan Data dan Teknologi Informasi"],
+    [["umum dan hubungan masyarakat", "tim umum & humas", "tim umum dan humas", "umum & humas", "hubungan masyarakat", "tim umum", "humas", "umum"], "Umum dan Hubungan Masyarakat"]
+  ];
+  for (let i = 0; i < rules.length; i++) {
+    const aliases = rules[i][0];
+    if (aliases.indexOf(lower) !== -1 || aliases.indexOf(core) !== -1) {
+      return rules[i][1];
+    }
+  }
+  for (let i = 0; i < rules.length; i++) {
+    const aliases = rules[i][0];
+    for (let j = 0; j < aliases.length; j++) {
+      const a = aliases[j];
+      if (a.length >= 3 && (lower.indexOf(a) !== -1 || core.indexOf(a) !== -1)) {
+        return rules[i][1];
+      }
+    }
+  }
+  return raw;
+}
+
 function isSameTimKerjaGas_(a, b) {
   const na = normalizeTimKerjaGas_(a);
   const nb = normalizeTimKerjaGas_(b);
@@ -1825,7 +1861,10 @@ function isSameTimKerjaGas_(a, b) {
   if (na === nb) return true;
   const ca = extractTimKerjaCoreGas_(na);
   const cb = extractTimKerjaCoreGas_(nb);
-  return Boolean(ca && cb && ca === cb);
+  if (ca && cb && ca === cb) return true;
+  const canonicalA = resolveCanonicalTimKerjaGas_(a).toLowerCase();
+  const canonicalB = resolveCanonicalTimKerjaGas_(b).toLowerCase();
+  return Boolean(canonicalA && canonicalB && canonicalA === canonicalB);
 }
 
 function resolveAuthoritativeRequester_(ss, requester) {
@@ -1853,7 +1892,7 @@ function resolveAuthoritativeRequester_(ss, requester) {
         id: rId,
         username: rUser,
         nama: String(rows[i][4] || fallback.nama).trim(),
-        unitKerja: String(rows[i][6] || fallback.unitKerja).trim(),
+        unitKerja: resolveCanonicalTimKerjaGas_(rows[i][6] || fallback.unitKerja),
         found: true
       };
     }
@@ -2158,7 +2197,7 @@ function getAllData(customSs, requester) {
           nip: userRole === "KONSEPTOR" ? "" : String(r[3] || ""),
           nama: String(r[4] || ""),
           jabatan: String(r[5] || ""),
-          unitKerja: String(r[6] || ""),
+          unitKerja: resolveCanonicalTimKerjaGas_(r[6] || ""),
           role: userRole,
           lingkupVerifikasi: String(r[8] || ""),
           allowedTabs: tabsArr,

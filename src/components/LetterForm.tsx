@@ -19,7 +19,7 @@ import { BULAN_LIST, DAFTAR_KLASIFIKASI_BPS, TIM_KERJA_OPTIONS, DAFTAR_TIM_KERJA
 import { formatTanggalIndo } from '../utils/storage';
 import { DirectFileInput } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
-import { getPegawaiByTimKerja, isPegawaiInTimKerja } from '../utils/pegawaiHelper';
+import { getPegawaiByTimKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
 
 interface LetterFormProps {
   onSubmit: (payload: SubmitSuratPayload, simulateMonday: boolean) => Promise<boolean | void>;
@@ -100,7 +100,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
   // Sync profile if user logs in / switches account (Tim Kerja dikunci ke akun login)
   useEffect(() => {
     if (currentUser) {
-      const userTim = (currentUser.unitKerja || '').trim();
+      const userTim = resolveCanonicalTimKerja(currentUser.unitKerja);
       setTimKerja(userTim);
       prevUserIdRef.current = currentUser.id;
     } else {

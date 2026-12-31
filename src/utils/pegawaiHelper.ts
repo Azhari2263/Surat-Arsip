@@ -18,6 +18,38 @@ export function extractTimKerjaCore(val: string | undefined | null): string {
     .trim();
 }
 
+const CANONICAL_TIM_ALIASES: Array<[string[], string]> = [
+  [['sumber daya manusia, hukum dan organisasi', 'sumber daya manusia', 'sdm dan hukum', 'sdm dan keuangan', 'tim sdm', 'sdm'], 'Sumber Daya Manusia, Hukum dan Organisasi'],
+  [['keuangan dan barang milik negara', 'tim keuangan', 'keuangan', 'bmn', 'barang milik negara'], 'Keuangan dan Barang Milik Negara'],
+  [['perencanaan dan kerja sama', 'tim perencanaan', 'perencanaan', 'kerja sama'], 'Perencanaan dan Kerja Sama'],
+  [['neraca dan analisis statistik', 'tim neraca', 'neraca wilayah', 'neraca'], 'Neraca dan Analisis Statistik'],
+  [['statistik distribusi dan jasa', 'statistik distribusi', 'tim distribusi', 'distribusi'], 'Statistik Distribusi dan Jasa'],
+  [['statistik sosial', 'tim sosial', 'sosial'], 'Statistik Sosial'],
+  [['statistik produksi', 'tim produksi', 'produksi'], 'Statistik Produksi'],
+  [['diseminasi dan pemberdayaan statistik', 'diseminasi', 'pemberdayaan statistik'], 'Diseminasi dan Pemberdayaan Statistik'],
+  [['evaluasi penyelenggaraan dan penjaminan kualitas statistik', 'penjaminan kualitas', 'evaluasi penyelenggaraan', 'evaluasi'], 'Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik'],
+  [['pengolahan data dan teknologi informasi', 'teknologi informasi', 'pengolahan data', 'ipds dan tim umum', 'tim ipds', 'ipds'], 'Pengolahan Data dan Teknologi Informasi'],
+  [['umum dan hubungan masyarakat', 'tim umum & humas', 'tim umum dan humas', 'umum & humas', 'hubungan masyarakat', 'tim umum', 'humas', 'umum'], 'Umum dan Hubungan Masyarakat'],
+];
+
+export function resolveCanonicalTimKerja(val: string | undefined | null): string {
+  const raw = String(val || '').trim().replace(/\s+/g, ' ');
+  if (!raw) return '';
+  const lower = raw.toLowerCase();
+  const core = extractTimKerjaCore(lower);
+  for (const [aliases, canonical] of CANONICAL_TIM_ALIASES) {
+    if (aliases.includes(lower) || aliases.includes(core)) {
+      return canonical;
+    }
+  }
+  for (const [aliases, canonical] of CANONICAL_TIM_ALIASES) {
+    if (aliases.some((a) => a.length >= 3 && (lower.includes(a) || core.includes(a)))) {
+      return canonical;
+    }
+  }
+  return raw;
+}
+
 export function isSameTimKerja(
   a: string | undefined | null,
   b: string | undefined | null
@@ -28,7 +60,10 @@ export function isSameTimKerja(
   if (na === nb) return true;
   const ca = extractTimKerjaCore(na);
   const cb = extractTimKerjaCore(nb);
-  return Boolean(ca && cb && ca === cb);
+  if (ca && cb && ca === cb) return true;
+  const canonicalA = resolveCanonicalTimKerja(a).toLowerCase();
+  const canonicalB = resolveCanonicalTimKerja(b).toLowerCase();
+  return Boolean(canonicalA && canonicalB && canonicalA === canonicalB);
 }
 
 export function getPegawaiByTimKerja(
