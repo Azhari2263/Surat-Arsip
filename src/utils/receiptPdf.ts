@@ -1,6 +1,17 @@
 import { AppConfig, KodeSuratType, NaskahDinas, SuratKeluar } from '../types';
 import { formatTanggalIndo, formatTanggalWaktuIndo, normalizeToDMY } from './storage';
 import { escapeHtml } from './securityHelpers';
+import { tentukanVerifikator } from '../data/verifikatorData';
+
+function resolveReceiptVerifikatorNama(
+  surat: SuratKeluar,
+  config: AppConfig,
+  meta?: ReceiptExtraMeta
+): string {
+  const fromMeta = (meta?.verifikatorDitunjuk || '').trim();
+  if (fromMeta) return fromMeta;
+  return tentukanVerifikator(surat.timKerja, config.pemetaanVerifikator).nama;
+}
 
 export interface ReceiptExtraMeta {
   nomorRegistrasi?: string;
@@ -487,10 +498,11 @@ export function generateReceiptPdfBlob(
     [100, 116, 139]
   );
 
-  // Kolom Kanan: Petugas Administrasi TU
+  // Kolom Kanan: Petugas Verifikator
+  const verifikatorNama = resolveReceiptVerifikatorNama(surat, config, meta);
   const tglFormatted = formatTanggalIndo(surat.tanggalSurat) || surat.tanggalSurat || '-';
   drawCenteredText(`Pontianak, ${tglFormatted}`, rightColCenter, sigTopY, 9, false, [71, 85, 105]);
-  drawCenteredText('Petugas Administrasi TU,', rightColCenter, sigTopY - 13, 9, true, [71, 85, 105]);
+  drawCenteredText('Petugas Verifikator,', rightColCenter, sigTopY - 13, 9, true, [71, 85, 105]);
 
   // Lencana Terverifikasi Sistem
   const badgeW = 112;
@@ -500,9 +512,8 @@ export function generateReceiptPdfBlob(
   drawRect(rightColCenter - badgeW / 2, sigTopY - 45, badgeW, badgeH, 'B', 0.7);
   drawCenteredText('TERVERIFIKASI SISTEM', rightColCenter, sigTopY - 39, 7.5, true, [6, 95, 70]);
 
-  const tuLabel = 'Tata Usaha Kepala BPS Prov. Kalbar';
-  drawCenteredText(tuLabel, rightColCenter, sigTopY - 62, 9.2, true, [15, 23, 42]);
-  const tuW = Math.min(contentW * 0.44, estimateTextWidth(tuLabel, 9.2, true));
+  drawCenteredText(verifikatorNama, rightColCenter, sigTopY - 62, 9.2, true, [15, 23, 42]);
+  const tuW = Math.min(contentW * 0.44, estimateTextWidth(verifikatorNama, 9.2, true));
   setStrokeRgb(15, 23, 42);
   drawLine(rightColCenter - tuW / 2, sigTopY - 65, rightColCenter + tuW / 2, sigTopY - 65, 0.7);
 
@@ -777,11 +788,11 @@ export function buildPrintableReceiptHtml(
       </div>
       <div class="sig-col">
         <p class="muted">Pontianak, ${escapeHtml(formatTanggalIndo(surat.tanggalSurat))}</p>
-        <p class="muted" style="font-weight:600;margin-top:2px;">Petugas Administrasi TU,</p>
+        <p class="muted" style="font-weight:600;margin-top:2px;">Petugas Verifikator,</p>
         <div class="sig-space" style="height:40px;">
           <span class="badge">Terverifikasi Sistem</span>
         </div>
-        <p class="sig-name">Tata Usaha Kepala BPS Prov. Kalbar</p>
+        <p class="sig-name">${escapeHtml(resolveReceiptVerifikatorNama(surat, config, meta))}</p>
       </div>
     </div>
     <div class="footer">

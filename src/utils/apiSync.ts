@@ -278,12 +278,40 @@ function doPost(e) {
     if (action === "submitSurat") {
       if (!effectiveRole || effectiveRole === "VIEWER") return denyRole("Akses ditolak: Akun Viewer hanya memiliki akses baca.");
       const suratPayload = payload.data || payload;
-      const pegCheck = validatePegawaiForRequester_(postSs, suratPayload.namaPegawai, authReq);
+      let pegReq = authReq;
+      if (isAdminRole_(effectiveRole) || isVerifierRole_(effectiveRole)) {
+        const targetTim = resolveCanonicalTimKerjaGas_(suratPayload.timKerja || authReq.unitKerja);
+        if (isVerifierRole_(effectiveRole)) {
+          let customMap = null;
+          try {
+            const cfgRes = getConfigData(targetSsId);
+            if (cfgRes && cfgRes.config && cfgRes.config.pemetaanVerifikator) {
+              customMap = typeof cfgRes.config.pemetaanVerifikator === "string"
+                ? JSON.parse(cfgRes.config.pemetaanVerifikator)
+                : cfgRes.config.pemetaanVerifikator;
+            }
+          } catch (e) {}
+          const assignedRole = resolveVerifierRoleByUnitGas_(targetTim, customMap);
+          const sameOwnTeam = isSameTimKerjaGas_(targetTim, authReq.unitKerja);
+          if (assignedRole !== effectiveRole && !sameOwnTeam) {
+            return denyRole("Akses ditolak: Verifikator hanya berwenang menerbitkan nomor untuk Tim Kerja yang menjadi tanggung jawabnya.");
+          }
+        }
+        pegReq = {
+          role: authReq.role,
+          id: authReq.id,
+          username: authReq.username,
+          nama: authReq.nama,
+          unitKerja: targetTim,
+          found: authReq.found
+        };
+      }
+      const pegCheck = validatePegawaiForRequester_(postSs, suratPayload.namaPegawai, pegReq);
       if (!pegCheck.ok) {
         return denyRole(pegCheck.error);
       }
       suratPayload.namaPegawai = pegCheck.nama;
-      suratPayload.timKerja = pegCheck.timKerja;
+      suratPayload.timKerja = resolveCanonicalTimKerjaGas_(pegCheck.timKerja);
       const res = submitSurat(suratPayload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
         .setMimeType(ContentService.MimeType.JSON);
@@ -940,6 +968,20 @@ function submitSurat(data, customSs) {
         waktuInput,
         data.status || "LENGKAP"
       ];
+
+      // Cegah duplikasi nomor surat yang sama pada sheet Keluar26
+      if (!targetRow && sheet.getLastRow() > 1) {
+        const checkVals = sheet.getRange(2, 1, sheet.getLastRow() - 1, 12).getValues();
+        for (let ci = 0; ci < checkVals.length; ci++) {
+          const exNo = String(checkVals[ci][0] || "").trim();
+          const exUrut = Number(checkVals[ci][2]);
+          const exYear = extractYearFromSuratRow_(exNo, checkVals[ci][6], checkVals[ci][10]);
+          if (exNo === nomorSurat || (exUrut === nomorUrut && exYear === tahun)) {
+            targetRow = ci + 2;
+            break;
+          }
+        }
+      }
 
       if (targetRow) {
         sheet.getRange(targetRow, 1, 1, rowData.length).setValues([rowData]);

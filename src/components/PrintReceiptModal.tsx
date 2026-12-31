@@ -2,6 +2,7 @@ import React from 'react';
 import { Printer, X, Download, ShieldCheck } from 'lucide-react';
 import { SuratKeluar, AppConfig } from '../types';
 import { formatTanggalIndo, formatTanggalWaktuIndo } from '../utils/storage';
+import { tentukanVerifikator } from '../data/verifikatorData';
 import {
   downloadReceiptPdf,
   printReceiptHtml,
@@ -23,6 +24,10 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
   onClose,
   onToast,
 }) => {
+  const verifikatorNama =
+    (naskahMeta?.verifikatorDitunjuk || '').trim() ||
+    tentukanVerifikator(surat.timKerja, config.pemetaanVerifikator).nama;
+
   const handlePrint = () => {
     const ok = printReceiptHtml(surat, config, naskahMeta);
     if (!ok) {
@@ -213,13 +218,13 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
 
             <div>
               <p className="text-slate-500">Pontianak, {formatTanggalIndo(surat.tanggalSurat)}</p>
-              <p className="text-slate-500 font-medium">Petugas Administrasi TU,</p>
+              <p className="text-slate-500 font-medium">Petugas Verifikator,</p>
               <div className="h-12 flex items-end justify-center">
                 <div className="inline-flex items-center gap-1 text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                   <ShieldCheck className="w-3 h-3" /> Terverifikasi Sistem
                 </div>
               </div>
-              <p className="font-bold underline text-slate-900">Tata Usaha Kepala BPS Prov. Kalbar</p>
+              <p className="font-bold underline text-slate-900">{verifikatorNama}</p>
             </div>
           </div>
 
