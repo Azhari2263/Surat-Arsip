@@ -9,6 +9,10 @@ export function normalizeTimKerja(val: string | undefined | null): string {
     .toLowerCase();
 }
 
+export function isAllPegawaiUnitKerja(val: string | undefined | null): boolean {
+  return normalizeTimKerja(val) === 'konseptor';
+}
+
 export function extractTimKerjaCore(val: string | undefined | null): string {
   return normalizeTimKerja(val)
     .replace(/^tim kerja statistik\s+/, '')
@@ -73,13 +77,14 @@ export function getPegawaiByTimKerja(
   if (!Array.isArray(pegawaiList) || !timKerja || !String(timKerja).trim()) {
     return [];
   }
+  const allowAll = isAllPegawaiUnitKerja(timKerja);
   const seen = new Set<string>();
   const filtered: PegawaiItem[] = [];
   for (const item of pegawaiList) {
     const nama = String(item?.nama || '').trim();
     const itemTim = String(item?.timKerja || '').trim();
     if (!nama || !itemTim) continue;
-    if (!isSameTimKerja(itemTim, timKerja)) continue;
+    if (!allowAll && !isSameTimKerja(itemTim, timKerja)) continue;
     const key = nama.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

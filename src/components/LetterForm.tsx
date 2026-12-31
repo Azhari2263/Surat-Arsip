@@ -19,7 +19,7 @@ import { BULAN_LIST, DAFTAR_KLASIFIKASI_BPS, TIM_KERJA_OPTIONS, DAFTAR_TIM_KERJA
 import { formatTanggalIndo } from '../utils/storage';
 import { DirectFileInput } from '../utils/googleDriveSync';
 import { FilePreviewModal } from './FilePreviewModal';
-import { getPegawaiByTimKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
+import { getPegawaiByTimKerja, isAllPegawaiUnitKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
 
 interface LetterFormProps {
   onSubmit: (payload: SubmitSuratPayload, simulateMonday: boolean) => Promise<boolean | void>;
@@ -217,6 +217,14 @@ export const LetterForm: React.FC<LetterFormProps> = ({
     e.preventDefault();
     if (!validate()) return;
 
+    const selectedPegawai = pegawaiOptions.find(
+      (p) => p.nama.toLowerCase() === namaPegawai.trim().toLowerCase()
+    );
+    const effectiveTimKerja =
+      isAllPegawaiUnitKerja(timKerja) && selectedPegawai?.timKerja
+        ? resolveCanonicalTimKerja(selectedPegawai.timKerja)
+        : timKerja;
+
     setIsSubmitting(true);
     try {
       const ok = await onSubmit(
@@ -227,7 +235,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
           tujuan: tujuan.trim(),
           tanggalSurat,
           namaPegawai: namaPegawai.trim(),
-          timKerja,
+          timKerja: effectiveTimKerja,
           isKosongMode: mode === 'kosong',
           nomorUrutKosong: selectedKosongItem ? selectedKosongItem.nomorUrut : null,
           fileAttachment: uploadedFile || undefined,

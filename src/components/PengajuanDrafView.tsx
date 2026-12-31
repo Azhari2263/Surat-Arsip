@@ -58,7 +58,7 @@ import {
   isNaskahNumberIssued,
   isNaskahOwnedByKonseptor,
 } from '../utils/naskahStorage';
-import { getPegawaiByTimKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
+import { getPegawaiByTimKerja, isAllPegawaiUnitKerja, isPegawaiInTimKerja, resolveCanonicalTimKerja } from '../utils/pegawaiHelper';
 
 interface PengajuanDrafViewProps {
   currentUser: UserProfile;
@@ -174,10 +174,22 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
   const [modePenomoran, setModePenomoran] = useState<'baru' | 'kosong'>('baru');
   const [selectedKosongNomor, setSelectedKosongNomor] = useState<number | null>(null);
 
+  const selectedPegawai = useMemo(
+    () => pegawaiOptions.find((p) => p.nama.toLowerCase() === namaKonseptor.trim().toLowerCase()),
+    [pegawaiOptions, namaKonseptor]
+  );
+
+  const effectiveUnitKerja = useMemo(() => {
+    if (isAllPegawaiUnitKerja(unitKerja) && selectedPegawai?.timKerja) {
+      return resolveCanonicalTimKerja(selectedPegawai.timKerja);
+    }
+    return unitKerja;
+  }, [unitKerja, selectedPegawai]);
+
   // Penentuan Verifikator Otomatis berdasarkan Unit Kerja Akun Konseptor & Custom Mapping dari Pengaturan Spreadsheet
   const verifikatorInfo = useMemo(
-    () => tentukanVerifikator(unitKerja, config?.pemetaanVerifikator),
-    [unitKerja, config?.pemetaanVerifikator]
+    () => tentukanVerifikator(effectiveUnitKerja, config?.pemetaanVerifikator),
+    [effectiveUnitKerja, config?.pemetaanVerifikator]
   );
 
   // List slot nomor kosong yang tersedia di register
@@ -361,7 +373,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
       kodeSurat,
       perihal: perihal.trim(),
       tujuan: tujuan.trim(),
-      unitKerja, // Read-only dari akun login
+      unitKerja: effectiveUnitKerja, // Dari akun login, atau tim pegawai terpilih bila unitKerja = Konseptor
       namaKonseptor: namaKonseptor.trim(),
       konseptorId: currentUser.id,
       konseptorUsername: currentUser.username,

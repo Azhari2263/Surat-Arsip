@@ -346,7 +346,9 @@ function doPost(e) {
           return denyRole(pegCheck.error);
         }
         naskahPayload.namaKonseptor = pegCheck.nama;
-        naskahPayload.unitKerja = authReq.unitKerja || pegCheck.timKerja;
+        naskahPayload.unitKerja = isAllPegawaiUnitKerjaGas_(authReq.unitKerja)
+          ? resolveCanonicalTimKerjaGas_(pegCheck.timKerja)
+          : (authReq.unitKerja || pegCheck.timKerja);
       }
       const res = recordNaskahDinas(naskahPayload, targetSsId);
       return ContentService.createTextOutput(JSON.stringify(res))
@@ -1853,6 +1855,10 @@ function normalizeTimKerjaGas_(val) {
   return String(val || "").trim().replace(/\\s+/g, " ").toLowerCase();
 }
 
+function isAllPegawaiUnitKerjaGas_(val) {
+  return normalizeTimKerjaGas_(val) === "konseptor";
+}
+
 function extractTimKerjaCoreGas_(val) {
   return normalizeTimKerjaGas_(val)
     .replace(/^tim kerja statistik\\s+/, "")
@@ -1969,11 +1975,12 @@ function getDataPegawai_(ss) {
 function getDataPegawaiForRequester_(ss, reqInfo) {
   const unitKerja = String((reqInfo && reqInfo.unitKerja) || "").trim();
   if (!unitKerja) return [];
+  const allowAll = isAllPegawaiUnitKerjaGas_(unitKerja);
   const all = getDataPegawai_(ss);
   const seen = {};
   const out = [];
   for (let i = 0; i < all.length; i++) {
-    if (!isSameTimKerjaGas_(all[i].timKerja, unitKerja)) continue;
+    if (!allowAll && !isSameTimKerjaGas_(all[i].timKerja, unitKerja)) continue;
     const key = all[i].nama.toLowerCase();
     if (seen[key]) continue;
     seen[key] = true;
