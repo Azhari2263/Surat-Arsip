@@ -157,11 +157,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
     return resolveCanonicalTimKerja(currentUser.unitKerja);
   }, [canSelectTimKerja, selectedTimKerja, currentUser.unitKerja]);
 
-  const timKerjaOptions = useMemo<string[]>(() => {
-    return config?.daftarTimKerja && config.daftarTimKerja.length > 0
-      ? config.daftarTimKerja
-      : [...TIM_KERJA_OPTIONS];
-  }, [config?.daftarTimKerja]);
+  const timKerjaOptions = useMemo<string[]>(() => [...TIM_KERJA_OPTIONS], []);
 
   const pegawaiOptions = useMemo(
     () => (unitKerja ? getPegawaiByTimKerja(pegawaiList, unitKerja) : []),

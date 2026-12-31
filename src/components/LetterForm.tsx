@@ -93,11 +93,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
   }, [preselectedKosong]);
 
   const canSelectTimKerja = isAllPegawaiUnitKerja(currentUser?.unitKerja);
-  const timKerjaOptions = useMemo<string[]>(() => {
-    return config?.daftarTimKerja && config.daftarTimKerja.length > 0
-      ? config.daftarTimKerja
-      : [...DAFTAR_TIM_KERJA];
-  }, [config?.daftarTimKerja]);
+  const timKerjaOptions = useMemo<string[]>(() => [...DAFTAR_TIM_KERJA], []);
 
   const pegawaiOptions = useMemo(
     () => (timKerja ? getPegawaiByTimKerja(pegawaiList, timKerja) : []),
