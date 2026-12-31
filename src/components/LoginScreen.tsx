@@ -282,7 +282,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           Badan Pusat Statistik Provinsi Kalimantan Barat © 2026
         </p>
         <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-          Tim Umum & Humas · Tata Kelola Naskah Dinas & Kearsipan Elektronik
+          Umum dan Hubungan Masyarakat · Tata Kelola Naskah Dinas & Kearsipan Elektronik
         </p>
       </footer>
     </div>

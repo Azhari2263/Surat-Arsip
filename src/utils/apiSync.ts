@@ -253,6 +253,15 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === "migrateTimKerja") {
+      if (!isAdminRole_(reqRole)) {
+        return denyRole("Akses ditolak: Hanya Administrator yang berwenang memperbarui master Tim Kerja.");
+      }
+      const res = migrateTimKerjaPengguna(targetSsId);
+      return ContentService.createTextOutput(JSON.stringify(res))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     // 2. Surat Keluar (Submit Baru / Update / Hapus)
     const postRequester = {
       role: reqRole,
@@ -1143,12 +1152,12 @@ function setupDatabase(customSs) {
     const initialUsers = [
       ["usr-admin-tu", "admin", hashPasswordGas_("bpskalbar61000()", "bps6100-admin"), "197609211999031002", "Administrator Tata Usaha", "Koordinator Tata Usaha Kepala BPS", "Pimpinan & TU Kepala", "ADMIN", "Akses Penuh Pengelolaan & Konfigurasi", "dashboard,pengajuan,verifikasi,arsip,pedoman,penomoran,pengguna", "AKTIF", "Awal"],
       ["usr-arsiparis-1", "arsiparis", hashPasswordGas_("arsiparis61000", "bps6100-arsiparis"), "197905102003122001", "Arsiparis Ahli BPS Kalbar", "Arsiparis Koordinator Tata Kearsipan", "Tata Usaha / Kearsipan", "ARSIPARIS", "Seluruh Tata Kelola Naskah Dinas & Kearsipan", "dashboard,verifikasi,arsip,pedoman,penomoran", "AKTIF", "Awal"],
-      ["usr-konseptor-1", "konseptor", hashPasswordGas_("konseptor61000", "bps6100-konseptor"), "", "Dwi Prasetyo, S.Tr.Stat", "Statistisi Ahli Pertama / Konseptor", "Sosial", "KONSEPTOR", "Penyusunan Draf Naskah Dinas", "dashboard,pengajuan,arsip,pedoman,penomoran", "AKTIF", "Awal"],
-      ["usr-verif-yun", "yun", hashPasswordGas_("yun61000", "bps6100-yun"), "198708122010012003", "Yun", "Verifikator SDM & Keuangan", "SDM dan Keuangan", "VERIFIKATOR_YUN", "Tim SDM dan Keuangan", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
-      ["usr-verif-amanda", "amanda", hashPasswordGas_("amanda61000", "bps6100-amanda"), "199004222014022004", "Amanda", "Verifikator Perencanaan & Neraca", "Neraca Wilayah", "VERIFIKATOR_AMANDA", "Tim Perencanaan dan Neraca", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
-      ["usr-verif-rania", "rania", hashPasswordGas_("rania61000", "bps6100-rania"), "199211052015032001", "Rania", "Verifikator Distribusi & Sosial", "Statistik Distribusi", "VERIFIKATOR_RANIA", "Tim Distribusi dan Sosial", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
-      ["usr-verif-vivi", "vivi", hashPasswordGas_("vivi61000", "bps6100-vivi"), "198906182012012005", "Vivi", "Verifikator Produksi", "Statistik Produksi", "VERIFIKATOR_VIVI", "Tim Produksi", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
-      ["usr-verif-agus", "agus", hashPasswordGas_("agus61000", "bps6100-agus"), "198602142009011004", "Agus", "Verifikator IPDS & Umum/Humas", "IPDS dan Tim Umum", "VERIFIKATOR_AGUS", "Tim IPDS, Tim Umum dan Humas", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
+      ["usr-konseptor-1", "konseptor", hashPasswordGas_("konseptor61000", "bps6100-konseptor"), "", "Dwi Prasetyo, S.Tr.Stat", "Statistisi Ahli Pertama / Konseptor", "Statistik Sosial", "KONSEPTOR", "Penyusunan Draf Naskah Dinas", "dashboard,pengajuan,arsip,pedoman,penomoran", "AKTIF", "Awal"],
+      ["usr-verif-yun", "yun", hashPasswordGas_("yun61000", "bps6100-yun"), "198708122010012003", "Yun", "Verifikator SDM & Keuangan", "Sumber Daya Manusia, Hukum dan Organisasi", "VERIFIKATOR_YUN", "Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
+      ["usr-verif-amanda", "amanda", hashPasswordGas_("amanda61000", "bps6100-amanda"), "199004222014022004", "Amanda", "Verifikator Perencanaan & Neraca", "Neraca dan Analisis Statistik", "VERIFIKATOR_AMANDA", "Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
+      ["usr-verif-rania", "rania", hashPasswordGas_("rania61000", "bps6100-rania"), "199211052015032001", "Rania", "Verifikator Distribusi & Sosial", "Statistik Distribusi dan Jasa", "VERIFIKATOR_RANIA", "Statistik Distribusi dan Jasa serta Statistik Sosial", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
+      ["usr-verif-vivi", "vivi", hashPasswordGas_("vivi61000", "bps6100-vivi"), "198906182012012005", "Vivi", "Verifikator Produksi", "Statistik Produksi", "VERIFIKATOR_VIVI", "Statistik Produksi", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
+      ["usr-verif-agus", "agus", hashPasswordGas_("agus61000", "bps6100-agus"), "198602142009011004", "Agus", "Verifikator Umum, Diseminasi, Evaluasi & Pengolahan TI", "Pengolahan Data dan Teknologi Informasi", "VERIFIKATOR_AGUS", "Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, Pengolahan Data dan Teknologi Informasi", "dashboard,verifikasi,arsip,pedoman", "AKTIF", "Awal"],
       ["usr-viewer-1", "viewer", hashPasswordGas_("viewer61000", "bps6100-viewer"), "199801012022011001", "Pengamat / Tamu Eksternal", "Auditor / Pengamat Monitoring", "Pengawasan / Tamu", "VIEWER", "Pemantauan Arsip & Register (Read-Only)", "dashboard,arsip,pedoman,penomoran", "AKTIF", "Awal"]
     ];
     sheetUsers.getRange(2, 1, initialUsers.length, initialUsers[0].length).setValues(initialUsers);
@@ -1185,8 +1194,17 @@ function setupDatabase(customSs) {
       ["enableMondayRule", "true", "Aturan Penomoran", "Aktifkan aturan slot nomor kosong otomatis hari Senin", now, "Sistem Inisial"],
       ["googleDriveFolderId", "1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S", "Penyimpanan Drive", "ID Folder Induk Google Drive untuk penyimpanan draf & arsip digital", now, "Sistem Inisial"],
       ["daftarTimKerja", JSON.stringify([
-        "Tim SDM","Tim Keuangan","Tim Perencanaan","Tim Neraca","Tim Distribusi",
-        "Tim Sosial","Tim Produksi","Tim IPDS","Tim Umum & Humas","Tata Usaha / Kearsipan","Pimpinan & TU Kepala"
+        "Umum dan Hubungan Masyarakat",
+        "Statistik Sosial",
+        "Statistik Produksi",
+        "Statistik Distribusi dan Jasa",
+        "Neraca dan Analisis Statistik",
+        "Diseminasi dan Pemberdayaan Statistik",
+        "Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik",
+        "Pengolahan Data dan Teknologi Informasi",
+        "Perencanaan dan Kerja Sama",
+        "Keuangan dan Barang Milik Negara",
+        "Sumber Daya Manusia, Hukum dan Organisasi"
       ]), "Master Data", "Daftar Tim Kerja resmi BPS Provinsi Kalimantan Barat", now, "Sistem Inisial"],
       ["syncIntervalSeconds", "10", "Sinkronisasi", "Interval sinkronisasi latar belakang otomatis (detik)", now, "Sistem Inisial"]
     ];
@@ -1601,15 +1619,97 @@ function getDriveArchiveFiles(rootFolderId) {
   }
 }
 
+function migrateTimKerjaPengguna(customSs) {
+  return withScriptLock_(function() {
+    const ss = customSs ? getSpreadsheet(customSs) : getSpreadsheet();
+    const mapping = {
+      "tim sdm": "Sumber Daya Manusia, Hukum dan Organisasi",
+      "sdm": "Sumber Daya Manusia, Hukum dan Organisasi",
+      "sdm dan hukum": "Sumber Daya Manusia, Hukum dan Organisasi",
+      "sdm dan keuangan": "Sumber Daya Manusia, Hukum dan Organisasi",
+      "tim keuangan": "Keuangan dan Barang Milik Negara",
+      "keuangan": "Keuangan dan Barang Milik Negara",
+      "tim perencanaan": "Perencanaan dan Kerja Sama",
+      "perencanaan": "Perencanaan dan Kerja Sama",
+      "tim neraca": "Neraca dan Analisis Statistik",
+      "neraca": "Neraca dan Analisis Statistik",
+      "neraca wilayah": "Neraca dan Analisis Statistik",
+      "tim distribusi": "Statistik Distribusi dan Jasa",
+      "distribusi": "Statistik Distribusi dan Jasa",
+      "statistik distribusi": "Statistik Distribusi dan Jasa",
+      "tim sosial": "Statistik Sosial",
+      "sosial": "Statistik Sosial",
+      "tim produksi": "Statistik Produksi",
+      "produksi": "Statistik Produksi",
+      "tim ipds": "Pengolahan Data dan Teknologi Informasi",
+      "ipds": "Pengolahan Data dan Teknologi Informasi",
+      "ipds dan tim umum": "Pengolahan Data dan Teknologi Informasi",
+      "tim umum & humas": "Umum dan Hubungan Masyarakat",
+      "tim umum dan humas": "Umum dan Hubungan Masyarakat",
+      "tim umum": "Umum dan Hubungan Masyarakat"
+    };
+    const roleLingkup = {
+      "VERIFIKATOR_YUN": "Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara",
+      "VERIFIKATOR_AMANDA": "Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik",
+      "VERIFIKATOR_RANIA": "Statistik Distribusi dan Jasa serta Statistik Sosial",
+      "VERIFIKATOR_VIVI": "Statistik Produksi",
+      "VERIFIKATOR_AGUS": "Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, Pengolahan Data dan Teknologi Informasi"
+    };
+    const daftarTimBaru = [
+      "Umum dan Hubungan Masyarakat",
+      "Statistik Sosial",
+      "Statistik Produksi",
+      "Statistik Distribusi dan Jasa",
+      "Neraca dan Analisis Statistik",
+      "Diseminasi dan Pemberdayaan Statistik",
+      "Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik",
+      "Pengolahan Data dan Teknologi Informasi",
+      "Perencanaan dan Kerja Sama",
+      "Keuangan dan Barang Milik Negara",
+      "Sumber Daya Manusia, Hukum dan Organisasi"
+    ];
+    let updatedUsers = 0;
+    const sheetUsers = ss.getSheetByName(SHEET_USERS);
+    if (sheetUsers && sheetUsers.getLastRow() > 1) {
+      const lastRow = sheetUsers.getLastRow();
+      const rows = sheetUsers.getRange(2, 1, lastRow - 1, 11).getValues();
+      for (let i = 0; i < rows.length; i++) {
+        const curUnit = String(rows[i][6] || "").trim();
+        const curRole = String(rows[i][7] || "").trim().toUpperCase();
+        const mappedUnit = mapping[curUnit.toLowerCase()];
+        if (mappedUnit && mappedUnit !== curUnit) {
+          sheetUsers.getRange(i + 2, 7).setValue(mappedUnit);
+          updatedUsers++;
+        }
+        if (roleLingkup[curRole] && String(rows[i][8] || "").trim() !== roleLingkup[curRole]) {
+          sheetUsers.getRange(i + 2, 9).setValue(roleLingkup[curRole]);
+        }
+      }
+    }
+    const sheetCfg = ss.getSheetByName(SHEET_CONFIG);
+    if (sheetCfg && sheetCfg.getLastRow() > 1) {
+      const lastRow = sheetCfg.getLastRow();
+      const keys = sheetCfg.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < keys.length; i++) {
+        if (String(keys[i][0] || "").trim() === "daftarTimKerja") {
+          sheetCfg.getRange(i + 2, 2).setNumberFormat("@").setValue(JSON.stringify(daftarTimBaru));
+        }
+      }
+    }
+    SpreadsheetApp.flush();
+    return { success: true, updatedUsers: updatedUsers, daftarTimKerja: daftarTimBaru };
+  });
+}
+
 function resolveVerifierRoleByUnitGas_(unitKerja, customMapping) {
   if (customMapping && customMapping[unitKerja] && customMapping[unitKerja].role) {
     return String(customMapping[unitKerja].role);
   }
   const normalized = String(unitKerja || "").toLowerCase();
-  if (normalized.indexOf("sdm") !== -1 || normalized.indexOf("hukum") !== -1 || normalized.indexOf("keuangan") !== -1) {
+  if (normalized.indexOf("sumber daya manusia") !== -1 || normalized.indexOf("sdm") !== -1 || normalized.indexOf("hukum") !== -1 || normalized.indexOf("keuangan") !== -1 || normalized.indexOf("barang milik negara") !== -1 || normalized.indexOf("bmn") !== -1) {
     return "VERIFIKATOR_YUN";
   }
-  if (normalized.indexOf("neraca") !== -1 || normalized.indexOf("rencana") !== -1 || normalized.indexOf("perencanaan") !== -1) {
+  if (normalized.indexOf("neraca") !== -1 || normalized.indexOf("rencana") !== -1 || normalized.indexOf("perencanaan") !== -1 || normalized.indexOf("kerja sama") !== -1) {
     return "VERIFIKATOR_AMANDA";
   }
   if (normalized.indexOf("distribusi") !== -1 || normalized.indexOf("sosial") !== -1) {
@@ -1618,7 +1718,20 @@ function resolveVerifierRoleByUnitGas_(unitKerja, customMapping) {
   if (normalized.indexOf("produksi") !== -1) {
     return "VERIFIKATOR_VIVI";
   }
-  if (normalized.indexOf("ipds") !== -1 || normalized.indexOf("umum") !== -1 || normalized.indexOf("humas") !== -1 || normalized.indexOf("sekretaris") !== -1) {
+  if (
+    normalized.indexOf("ipds") !== -1 ||
+    normalized.indexOf("umum") !== -1 ||
+    normalized.indexOf("humas") !== -1 ||
+    normalized.indexOf("hubungan masyarakat") !== -1 ||
+    normalized.indexOf("diseminasi") !== -1 ||
+    normalized.indexOf("pemberdayaan") !== -1 ||
+    normalized.indexOf("evaluasi") !== -1 ||
+    normalized.indexOf("penyelenggaraan") !== -1 ||
+    normalized.indexOf("penjaminan kualitas") !== -1 ||
+    normalized.indexOf("pengolahan data") !== -1 ||
+    normalized.indexOf("teknologi informasi") !== -1 ||
+    normalized.indexOf("sekretaris") !== -1
+  ) {
     return "VERIFIKATOR_AGUS";
   }
   return "ARSIPARIS";

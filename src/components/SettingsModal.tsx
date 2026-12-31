@@ -48,11 +48,11 @@ interface SettingsModalProps {
 }
 
 const VERIFIKATOR_OPTIONS: { nama: string; role: UserRole; deskripsi: string }[] = [
-  { nama: 'M. Yun Imran, S.E.', role: 'VERIFIKATOR_YUN', deskripsi: 'Verifikator Tim SDM dan Tim Keuangan' },
-  { nama: 'Amanda Putri, A.Md.', role: 'VERIFIKATOR_AMANDA', deskripsi: 'Verifikator Tim Perencanaan dan Tim Neraca' },
-  { nama: 'Rania Naila Husna, A.Md.A.B', role: 'VERIFIKATOR_RANIA', deskripsi: 'Verifikator Tim Distribusi dan Tim Sosial' },
-  { nama: 'Alfiana Ayuni, A.Md.', role: 'VERIFIKATOR_VIVI', deskripsi: 'Verifikator Tim Produksi' },
-  { nama: 'Agustinus Supriadi, S.M.', role: 'VERIFIKATOR_AGUS', deskripsi: 'Verifikator Tim IPDS dan Tim Umum & Humas' },
+  { nama: 'M. Yun Imran, S.E.', role: 'VERIFIKATOR_YUN', deskripsi: 'Verifikator Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara' },
+  { nama: 'Amanda Putri, A.Md.', role: 'VERIFIKATOR_AMANDA', deskripsi: 'Verifikator Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik' },
+  { nama: 'Rania Naila Husna, A.Md.A.B', role: 'VERIFIKATOR_RANIA', deskripsi: 'Verifikator Statistik Distribusi dan Jasa serta Statistik Sosial' },
+  { nama: 'Alfiana Ayuni, A.Md.', role: 'VERIFIKATOR_VIVI', deskripsi: 'Verifikator Statistik Produksi' },
+  { nama: 'Agustinus Supriadi, S.M.', role: 'VERIFIKATOR_AGUS', deskripsi: 'Verifikator Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, serta Pengolahan Data dan Teknologi Informasi' },
   { nama: 'Arsiparis Ahli BPS Kalbar', role: 'ARSIPARIS', deskripsi: 'Verifikasi Aspek Kearsipan & Tata Naskah Formal' },
 ];
 
@@ -709,7 +709,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="mt-2 p-2 bg-white rounded-lg border border-blue-100 font-mono text-[11px] text-slate-600 leading-relaxed">
                     <div>Folder Induk ({googleDriveFolderId || '1_Xsmp2daf...'})</div>
                     <div className="pl-3 text-slate-400">├── [Tahun] (misal: 2026)</div>
-                    <div className="pl-6 text-slate-400">└── [Tim Kerja] (misal: Tim Sosial)</div>
+                    <div className="pl-6 text-slate-400">└── [Tim Kerja] (misal: Statistik Sosial)</div>
                     <div className="pl-9 text-slate-400">└── [Bulan] (misal: 11 - November)</div>
                     <div className="pl-12 text-blue-700 font-bold">├── Draft/ (Berkas draf & revisi)</div>
                     <div className="pl-12 text-teal-700 font-bold">└── Arsip/ (Dokumen final sah bertandatangan)</div>

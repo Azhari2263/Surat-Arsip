@@ -11,32 +11,37 @@ export const VERIFIKATOR_MAPPING: VerifikatorMappingItem[] = [
   {
     nama: 'M. Yun Imran, S.E.',
     role: 'VERIFIKATOR_YUN',
-    unitKerjaDitangani: ['Tim SDM', 'Tim Keuangan', 'SDM dan Hukum', 'Keuangan'],
-    deskripsi: 'Verifikator Tim SDM dan Tim Keuangan',
+    unitKerjaDitangani: ['Sumber Daya Manusia, Hukum dan Organisasi', 'Keuangan dan Barang Milik Negara'],
+    deskripsi: 'Verifikator Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara',
   },
   {
     nama: 'Amanda Putri, A.Md.',
     role: 'VERIFIKATOR_AMANDA',
-    unitKerjaDitangani: ['Tim Perencanaan', 'Tim Neraca', 'Neraca'],
-    deskripsi: 'Verifikator Tim Perencanaan dan Tim Neraca',
+    unitKerjaDitangani: ['Perencanaan dan Kerja Sama', 'Neraca dan Analisis Statistik'],
+    deskripsi: 'Verifikator Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik',
   },
   {
     nama: 'Rania Naila Husna, A.Md.A.B',
     role: 'VERIFIKATOR_RANIA',
-    unitKerjaDitangani: ['Tim Distribusi', 'Tim Sosial', 'Distribusi', 'Sosial'],
-    deskripsi: 'Verifikator Tim Distribusi dan Tim Sosial',
+    unitKerjaDitangani: ['Statistik Distribusi dan Jasa', 'Statistik Sosial'],
+    deskripsi: 'Verifikator Statistik Distribusi dan Jasa serta Statistik Sosial',
   },
   {
     nama: 'Alfiana Ayuni, A.Md.',
     role: 'VERIFIKATOR_VIVI',
-    unitKerjaDitangani: ['Tim Produksi', 'Produksi'],
-    deskripsi: 'Verifikator Tim Produksi',
+    unitKerjaDitangani: ['Statistik Produksi'],
+    deskripsi: 'Verifikator Statistik Produksi',
   },
   {
     nama: 'Agustinus Supriadi, S.M.',
     role: 'VERIFIKATOR_AGUS',
-    unitKerjaDitangani: ['Tim IPDS', 'Tim Umum & Humas', 'Tim Umum', 'IPDS', 'Sekretaris'],
-    deskripsi: 'Verifikator Tim IPDS dan Tim Umum & Humas',
+    unitKerjaDitangani: [
+      'Umum dan Hubungan Masyarakat',
+      'Diseminasi dan Pemberdayaan Statistik',
+      'Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik',
+      'Pengolahan Data dan Teknologi Informasi',
+    ],
+    deskripsi: 'Verifikator Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, serta Pengolahan Data dan Teknologi Informasi',
   },
   {
     nama: 'Arsiparis Ahli BPS Kalbar',
@@ -66,25 +71,38 @@ export function tentukanVerifikator(
 
   const normalized = (unitKerja || '').toLowerCase();
 
-  // M. Yun Imran, S.E.: Tim SDM dan Tim Keuangan
-  if (normalized.includes('sdm') || normalized.includes('hukum') || normalized.includes('keuangan')) {
-    return { nama: 'M. Yun Imran, S.E.', role: 'VERIFIKATOR_YUN', deskripsi: 'Verifikator Tim SDM dan Tim Keuangan' };
+  // M. Yun Imran, S.E.: Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara
+  if (normalized.includes('sumber daya manusia') || normalized.includes('sdm') || normalized.includes('hukum') || normalized.includes('keuangan') || normalized.includes('barang milik negara') || normalized.includes('bmn')) {
+    return { nama: 'M. Yun Imran, S.E.', role: 'VERIFIKATOR_YUN', deskripsi: 'Verifikator Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara' };
   }
-  // Amanda Putri, A.Md.: Tim Perencanaan dan Tim Neraca
-  if (normalized.includes('neraca') || normalized.includes('rencana') || normalized.includes('perencanaan')) {
-    return { nama: 'Amanda Putri, A.Md.', role: 'VERIFIKATOR_AMANDA', deskripsi: 'Verifikator Tim Perencanaan dan Tim Neraca' };
+  // Amanda Putri, A.Md.: Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik
+  if (normalized.includes('neraca') || normalized.includes('rencana') || normalized.includes('perencanaan') || normalized.includes('kerja sama')) {
+    return { nama: 'Amanda Putri, A.Md.', role: 'VERIFIKATOR_AMANDA', deskripsi: 'Verifikator Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik' };
   }
-  // Rania Naila Husna, A.Md.A.B: Tim Distribusi dan Tim Sosial
+  // Rania Naila Husna, A.Md.A.B: Statistik Distribusi dan Jasa serta Statistik Sosial
   if (normalized.includes('distribusi') || normalized.includes('sosial')) {
-    return { nama: 'Rania Naila Husna, A.Md.A.B', role: 'VERIFIKATOR_RANIA', deskripsi: 'Verifikator Tim Distribusi dan Tim Sosial' };
+    return { nama: 'Rania Naila Husna, A.Md.A.B', role: 'VERIFIKATOR_RANIA', deskripsi: 'Verifikator Statistik Distribusi dan Jasa serta Statistik Sosial' };
   }
-  // Alfiana Ayuni, A.Md.: Tim Produksi
+  // Alfiana Ayuni, A.Md.: Statistik Produksi
   if (normalized.includes('produksi')) {
-    return { nama: 'Alfiana Ayuni, A.Md.', role: 'VERIFIKATOR_VIVI', deskripsi: 'Verifikator Tim Produksi' };
+    return { nama: 'Alfiana Ayuni, A.Md.', role: 'VERIFIKATOR_VIVI', deskripsi: 'Verifikator Statistik Produksi' };
   }
-  // Agustinus Supriadi, S.M.: Tim IPDS dan Tim Umum & Humas
-  if (normalized.includes('ipds') || normalized.includes('umum') || normalized.includes('humas') || normalized.includes('sekretaris')) {
-    return { nama: 'Agustinus Supriadi, S.M.', role: 'VERIFIKATOR_AGUS', deskripsi: 'Verifikator Tim IPDS dan Tim Umum & Humas' };
+  // Agustinus Supriadi, S.M.: Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, Pengolahan Data dan Teknologi Informasi
+  if (
+    normalized.includes('ipds') ||
+    normalized.includes('umum') ||
+    normalized.includes('humas') ||
+    normalized.includes('hubungan masyarakat') ||
+    normalized.includes('diseminasi') ||
+    normalized.includes('pemberdayaan') ||
+    normalized.includes('evaluasi') ||
+    normalized.includes('penyelenggaraan') ||
+    normalized.includes('penjaminan kualitas') ||
+    normalized.includes('pengolahan data') ||
+    normalized.includes('teknologi informasi') ||
+    normalized.includes('sekretaris')
+  ) {
+    return { nama: 'Agustinus Supriadi, S.M.', role: 'VERIFIKATOR_AGUS', deskripsi: 'Verifikator Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, serta Pengolahan Data dan Teknologi Informasi' };
   }
 
   // Default ke Arsiparis untuk unit kerja lainnya

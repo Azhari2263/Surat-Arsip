@@ -39,12 +39,12 @@ interface UserManagementViewProps {
 const AVAILABLE_ROLES: { role: UserRole; label: string; desc: string; defaultUnit: string }[] = [
   { role: 'ADMIN', label: 'Administrator Tata Usaha', desc: 'Akses penuh seluruh modul, penerbitan nomor & pengelolaan pengguna', defaultUnit: 'Pimpinan & TU Kepala' },
   { role: 'ARSIPARIS', label: 'Arsiparis', desc: 'Verifikasi tata kearsipan, persetujuan akhir & arsip', defaultUnit: 'Tata Usaha / Kearsipan' },
-  { role: 'KONSEPTOR', label: 'Konseptor Pegawai', desc: 'Penyusunan draf naskah dinas, revisi & unggah dokumen final', defaultUnit: 'Tim Sosial' },
-  { role: 'VERIFIKATOR_YUN', label: 'Verifikator M. Yun Imran, S.E. (SDM & Keuangan)', desc: 'Pemeriksaan draf naskah Tim SDM dan Tim Keuangan', defaultUnit: 'Tim SDM' },
-  { role: 'VERIFIKATOR_AMANDA', label: 'Verifikator Amanda Putri, A.Md. (Perencanaan & Neraca)', desc: 'Pemeriksaan draf naskah Tim Perencanaan dan Tim Neraca', defaultUnit: 'Tim Neraca' },
-  { role: 'VERIFIKATOR_RANIA', label: 'Verifikator Rania Naila Husna, A.Md.A.B (Distribusi & Sosial)', desc: 'Pemeriksaan draf naskah Tim Distribusi dan Tim Sosial', defaultUnit: 'Tim Distribusi' },
-  { role: 'VERIFIKATOR_VIVI', label: 'Verifikator Alfiana Ayuni, A.Md. (Produksi)', desc: 'Pemeriksaan draf naskah Tim Produksi', defaultUnit: 'Tim Produksi' },
-  { role: 'VERIFIKATOR_AGUS', label: 'Verifikator Agustinus Supriadi, S.M. (IPDS & Umum/Humas)', desc: 'Pemeriksaan draf naskah Tim IPDS dan Tim Umum & Humas', defaultUnit: 'Tim IPDS' },
+  { role: 'KONSEPTOR', label: 'Konseptor Pegawai', desc: 'Penyusunan draf naskah dinas, revisi & unggah dokumen final', defaultUnit: 'Statistik Sosial' },
+  { role: 'VERIFIKATOR_YUN', label: 'Verifikator M. Yun Imran, S.E. (SDM & Keuangan)', desc: 'Pemeriksaan draf naskah Sumber Daya Manusia, Hukum dan Organisasi serta Keuangan dan Barang Milik Negara', defaultUnit: 'Sumber Daya Manusia, Hukum dan Organisasi' },
+  { role: 'VERIFIKATOR_AMANDA', label: 'Verifikator Amanda Putri, A.Md. (Perencanaan & Neraca)', desc: 'Pemeriksaan draf naskah Perencanaan dan Kerja Sama serta Neraca dan Analisis Statistik', defaultUnit: 'Neraca dan Analisis Statistik' },
+  { role: 'VERIFIKATOR_RANIA', label: 'Verifikator Rania Naila Husna, A.Md.A.B (Distribusi & Sosial)', desc: 'Pemeriksaan draf naskah Statistik Distribusi dan Jasa serta Statistik Sosial', defaultUnit: 'Statistik Distribusi dan Jasa' },
+  { role: 'VERIFIKATOR_VIVI', label: 'Verifikator Alfiana Ayuni, A.Md. (Produksi)', desc: 'Pemeriksaan draf naskah Statistik Produksi', defaultUnit: 'Statistik Produksi' },
+  { role: 'VERIFIKATOR_AGUS', label: 'Verifikator Agustinus Supriadi, S.M. (Umum, Diseminasi, Evaluasi & Pengolahan TI)', desc: 'Pemeriksaan draf naskah Umum dan Hubungan Masyarakat, Diseminasi dan Pemberdayaan Statistik, Evaluasi Penyelenggaraan dan Penjaminan Kualitas Statistik, serta Pengolahan Data dan Teknologi Informasi', defaultUnit: 'Pengolahan Data dan Teknologi Informasi' },
   { role: 'VIEWER', label: 'Viewer / Tamu (Read-Only)', desc: 'Hanya melihat register arsip dan pedoman', defaultUnit: 'Pengawasan / Tamu' },
 ];
 
@@ -84,7 +84,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     nip: '',
     nama: '',
     jabatan: '',
-    unitKerja: 'Tim Sosial',
+    unitKerja: 'Statistik Sosial',
     role: 'KONSEPTOR',
     lingkupVerifikasi: 'Penyusunan Draf Naskah Dinas',
     statusAktif: true,
@@ -142,7 +142,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       nip: '',
       nama: '',
       jabatan: '',
-      unitKerja: 'Tim Sosial',
+      unitKerja: 'Statistik Sosial',
       role: 'KONSEPTOR',
       lingkupVerifikasi: 'Penyusunan Draf Naskah Dinas',
       statusAktif: true,
@@ -659,7 +659,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                     onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
                     placeholder={
                       formData.role === 'KONSEPTOR'
-                        ? 'Contoh: Tim Keuangan atau Tim Umum & Humas'
+                        ? 'Contoh: Keuangan dan Barang Milik Negara atau Umum dan Hubungan Masyarakat'
                         : 'Contoh: Rania Novita, S.Tr.Stat'
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0f4c82]"
@@ -757,7 +757,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   type="text"
                   value={formData.lingkupVerifikasi}
                   onChange={(e) => setFormData({ ...formData, lingkupVerifikasi: e.target.value })}
-                  placeholder="Contoh: Tim Distribusi dan Sosial"
+                  placeholder="Contoh: Statistik Distribusi dan Jasa serta Statistik Sosial"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0f4c82]"
                 />
               </div>
