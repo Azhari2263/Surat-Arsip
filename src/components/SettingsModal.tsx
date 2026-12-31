@@ -32,7 +32,7 @@ import { stripDangerousKeys } from '../utils/securityHelpers';
 
 interface SettingsModalProps {
   config: AppConfig;
-  onSaveConfig: (newConfig: AppConfig) => void;
+  onSaveConfig: (newConfig: AppConfig, options?: { syncRemote?: boolean }) => void;
   onClose: () => void;
   onOpenSetupDatabase?: () => void;
   suratList: SuratKeluar[];
@@ -94,7 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newTimName, setNewTimName] = useState('');
 
   // Save handler for local state
-  const handleSaveLocal = (e?: React.FormEvent) => {
+  const handleSaveLocal = (e?: React.FormEvent, options?: { syncRemote?: boolean }) => {
     if (e) e.preventDefault();
     const cleanAppsScriptUrl = appsScriptUrl.trim() ? normalizeAppsScriptUrl(appsScriptUrl) : '';
 
@@ -114,14 +114,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       lastConfigUpdate: new Date().toISOString(),
       updatedBy: `${currentUser.nama} (${currentUser.role})`,
     };
-    onSaveConfig(updated);
-    onToast('✔ Pengaturan sistem dan Google Drive berhasil disimpan!');
+    onSaveConfig(updated, options);
+    if (options?.syncRemote !== false) {
+      onToast('✔ Pengaturan sistem dan Google Drive berhasil disimpan!');
+    }
     return updated;
   };
 
   // Save directly to Google Spreadsheet Sheet "Pengaturan"
   const handleSaveToSpreadsheet = async () => {
-    const updated = handleSaveLocal();
+    const updated = handleSaveLocal(undefined, { syncRemote: false });
     if (!updated.appsScriptUrl) {
       onToast('⚠ URL Google Apps Script belum dikonfigurasi.');
       return;
@@ -172,7 +174,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           lastConfigUpdate: new Date().toISOString(),
           updatedBy: 'Google Spreadsheet (Sheet Pengaturan)',
         };
-        onSaveConfig(merged);
+        onSaveConfig(merged, { syncRemote: false });
         onToast('✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database Sheet Pengaturan!');
       } else {
         onToast(`✕ Gagal memuat: ${res.error || 'Konfigurasi kosong'}`);

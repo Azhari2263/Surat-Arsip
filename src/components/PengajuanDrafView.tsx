@@ -244,9 +244,9 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
       if (timelineSearch.trim()) {
         const q = timelineSearch.toLowerCase();
         return (
-          item.perihal.toLowerCase().includes(q) ||
-          item.nomorRegistrasi.toLowerCase().includes(q) ||
-          item.jenisNaskah.toLowerCase().includes(q) ||
+          (item.perihal || '').toLowerCase().includes(q) ||
+          (item.nomorRegistrasi || '').toLowerCase().includes(q) ||
+          (item.jenisNaskah || '').toLowerCase().includes(q) ||
           (item.nomorSuratDipesan || '').toLowerCase().includes(q)
         );
       }
@@ -1268,10 +1268,10 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
                         className="w-full h-10 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-xs sm:text-sm focus:border-[#0f4c82] outline-none"
                       >
                         {(() => {
-                          const baseList =
+                          const baseList: string[] =
                             config?.daftarTimKerja && config.daftarTimKerja.length > 0
                               ? config.daftarTimKerja
-                              : DAFTAR_TIM_KERJA;
+                              : TIM_KERJA_OPTIONS;
                           const options =
                             unitKerja && !baseList.includes(unitKerja)
                               ? [unitKerja, ...baseList]

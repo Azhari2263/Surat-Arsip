@@ -87,12 +87,12 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
         // Search query
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
-          const matchNo = item.nomorSuratLengkap.toLowerCase().includes(q);
-          const matchUrut = String(item.nomorUrut).includes(q);
-          const matchPerihal = item.perihal.toLowerCase().includes(q);
-          const matchTujuan = item.tujuan.toLowerCase().includes(q);
-          const matchPegawai = item.namaPegawai.toLowerCase().includes(q);
-          const matchKlasif = item.kodeKlasifikasi.toLowerCase().includes(q);
+          const matchNo = (item.nomorSuratLengkap || '').toLowerCase().includes(q);
+          const matchUrut = String(item.nomorUrut ?? '').includes(q);
+          const matchPerihal = (item.perihal || '').toLowerCase().includes(q);
+          const matchTujuan = (item.tujuan || '').toLowerCase().includes(q);
+          const matchPegawai = (item.namaPegawai || '').toLowerCase().includes(q);
+          const matchKlasif = (item.kodeKlasifikasi || '').toLowerCase().includes(q);
           if (!matchNo && !matchUrut && !matchPerihal && !matchTujuan && !matchPegawai && !matchKlasif) {
             return false;
           }
@@ -615,7 +615,7 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
 
             <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                {onUpdateSurat && !selectedDetail.status.includes('KOSONG') && (
+                {onUpdateSurat && selectedDetail.status !== 'KOSONG' && (
                   <button
                     onClick={() => {
                       const item = selectedDetail;

@@ -201,10 +201,10 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
-          item.nomorRegistrasi.toLowerCase().includes(q) ||
-          item.perihal.toLowerCase().includes(q) ||
-          item.namaKonseptor.toLowerCase().includes(q) ||
-          item.jenisNaskah.toLowerCase().includes(q) ||
+          (item.nomorRegistrasi || '').toLowerCase().includes(q) ||
+          (item.perihal || '').toLowerCase().includes(q) ||
+          (item.namaKonseptor || '').toLowerCase().includes(q) ||
+          (item.jenisNaskah || '').toLowerCase().includes(q) ||
           (item.nomorSuratDipesan || '').toLowerCase().includes(q)
         );
       }
@@ -240,6 +240,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
     if (!editingNaskah || !onUpdateNaskah) return;
 
     const newVerif = tentukanVerifikator(editUnit, config?.pemetaanVerifikator);
+    const verifierChanged = newVerif.role !== editingNaskah.roleVerifikatorDitunjuk;
 
     const updated: NaskahDinas = {
       ...editingNaskah,
@@ -250,6 +251,8 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
       nomorSuratDipesan: editNomorDipesan.trim(),
       verifikatorDitunjuk: newVerif.nama,
       roleVerifikatorDitunjuk: newVerif.role,
+      verifikatorId: verifierChanged ? undefined : editingNaskah.verifikatorId,
+      verifikatorUsername: verifierChanged ? undefined : editingNaskah.verifikatorUsername,
       waktuUpdate: formatWaktuFull(new Date()),
     };
 

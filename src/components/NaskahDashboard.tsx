@@ -66,7 +66,11 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
   ).length;
   const countPerbaikan = scopedNaskahList.filter((n) => n.status === 'PERLU_PERBAIKAN').length;
   const countTerverifikasi = scopedNaskahList.filter(
-    (n) => n.status === 'MENUNGGU_PENOMORAN' || n.status === 'NOMOR_DITERBITKAN' || n.status === 'TERVERIFIKASI'
+    (n) =>
+      n.status === 'MENUNGGU_PENOMORAN' ||
+      n.status === 'NOMOR_DITERBITKAN' ||
+      n.status === 'MENUNGGU_DOKUMEN_FINAL' ||
+      n.status === 'TERVERIFIKASI'
   ).length;
   const countFinal = scopedNaskahList.filter((n) => n.status === 'SELESAI_ARSIP' || n.status === 'FINAL_DIARSIPKAN').length;
   const countTotal = scopedNaskahList.length;

@@ -415,7 +415,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                 Verifikator Ditunjuk
               </span>
               <span className="font-semibold text-blue-800">{naskah.verifikatorDitunjuk}</span>
-              <span className="text-[10px] text-slate-500 block mt-0.5">{naskah.roleVerifikatorDitunjuk.replace('VERIFIKATOR_', 'Tim ')}</span>
+              <span className="text-[10px] text-slate-500 block mt-0.5">{String(naskah.roleVerifikatorDitunjuk || '-').replace('VERIFIKATOR_', 'Tim ')}</span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] font-bold uppercase tracking-wider">
@@ -749,17 +749,17 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <div className="bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs flex items-center gap-2 text-slate-700">
                       <FileText className="w-3.5 h-3.5 text-blue-600" />
-                      <span className="font-medium">{naskah.drafFile.name}</span>
+                      <span className="font-medium">{naskah.drafFile?.name || 'draf.docx'}</span>
                       <span className="text-slate-400 text-[10px]">
-                        ({Math.round((naskah.drafFile.size || 0) / 1024)} KB)
+                        ({Math.round((naskah.drafFile?.size || 0) / 1024)} KB)
                       </span>
                     </div>
                     {(() => {
                       const draftInput: DirectFileInput = {
-                        name: naskah.drafFile.name,
-                        type: naskah.drafFile.type,
-                        size: naskah.drafFile.size,
-                        dataUrl: naskah.drafFile.dataUrl,
+                        name: naskah.drafFile?.name || 'draf.docx',
+                        type: naskah.drafFile?.type,
+                        size: naskah.drafFile?.size,
+                        dataUrl: naskah.drafFile?.dataUrl,
                         driveFileId: naskah.driveDraftFileId,
                         driveUrl: naskah.driveDraftUrl,
                       };
@@ -863,7 +863,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                         >
                           <div className="flex items-center justify-between font-bold">
                             <span>
-                              {catatan.namaVerifikator} ({catatan.roleVerifikator.replace('VERIFIKATOR_', 'Verif. ')})
+                              {catatan.namaVerifikator} ({String(catatan.roleVerifikator || '-').replace('VERIFIKATOR_', 'Verif. ')})
                             </span>
                             <span className="font-mono-tabular text-[10px] text-slate-500">
                               {catatan.waktu}

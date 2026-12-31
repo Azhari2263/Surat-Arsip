@@ -595,14 +595,13 @@ export async function deleteDriveFilesSync(
   error?: string;
   auditRecord: RiwayatPenghapusanAudit;
 }> {
-  // Filter file ID yang valid (bukan null/kosong dan bukan ID folder induk)
-  const validFileIds: string[] = fileIds.filter(
-    (id): id is string =>
-      Boolean(id) &&
-      typeof id === 'string' &&
-      id.trim().length > 5 &&
-      id !== DEFAULT_DRIVE_FOLDER_ID &&
-      id !== config.googleDriveFolderId
+  // Filter & deduplikasi file ID Google Drive yang valid (bukan null/kosong, ID simulasi, URL folder, atau ID folder induk)
+  const validFileIds: string[] = Array.from(
+    new Set(
+      fileIds
+        .map((id) => extractDriveFileId(id, config.googleDriveFolderId))
+        .filter((id): id is string => Boolean(id))
+    )
   );
 
   const nomorId = context.nomorIdentitas || context.nomorRegistrasi || context.nomorSurat || '-';

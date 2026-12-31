@@ -494,8 +494,19 @@ function getNomorKosong(bulanFilter, customSs) {
       let tglTampilan = "";
       
       if (tgl) {
-        let d = (tgl instanceof Date) ? tgl : new Date(tgl);
-        if (!isNaN(d.getTime())) {
+        let d = null;
+        if (tgl instanceof Date) {
+          d = tgl;
+        } else {
+          const tglStr = String(tgl).trim();
+          const dmyMatch = tglStr.match(/^(\\d{1,2})[\\/\\-](\\d{1,2})[\\/\\-](\\d{4})/);
+          if (dmyMatch) {
+            d = new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10));
+          } else {
+            d = new Date(tglStr);
+          }
+        }
+        if (d && !isNaN(d.getTime())) {
           const yyyy = d.getFullYear();
           const mm = String(d.getMonth() + 1).padStart(2, '0');
           const dd = String(d.getDate()).padStart(2, '0');
@@ -1771,15 +1782,21 @@ function deleteNaskahDinas(data, customSs) {
     const sheet = ss.getSheetByName(SHEET_NASKAH);
     if (!sheet || sheet.getLastRow() <= 1) return { success: false, error: "Sheet kosong" };
 
-    const targetReg = String(data.nomorRegistrasi || data.id || "");
+    const targetReg = String(data.nomorRegistrasi || "").trim();
+    const targetId = String(data.id || "").trim();
     const lastRow = sheet.getLastRow();
-    const values = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const values = sheet.getRange(2, 1, lastRow - 1, 12).getValues();
 
     for (let i = 0; i < values.length; i++) {
-      if (String(values[i][0]) === targetReg) {
+      const rowReg = String(values[i][0] || "").trim();
+      let details = {};
+      try { details = JSON.parse(values[i][11] || "{}"); } catch (e) {}
+      const rowId = String(details.id || "").trim();
+
+      if ((targetId && rowId && rowId === targetId) || (targetReg && rowReg === targetReg)) {
         sheet.deleteRow(i + 2);
         SpreadsheetApp.flush();
-        return { success: true, deleted: targetReg };
+        return { success: true, deleted: targetReg || targetId };
       }
     }
     return { success: false, error: "Nomor registrasi draf tidak ditemukan" };
@@ -1847,10 +1864,11 @@ function updateArsipDigital(data, customSs) {
     for (let i = 0; i < vals.length; i++) {
       if (String(vals[i][0]) === targetNo) {
         const rowIdx = i + 2;
+        if (data.tanggalPenetapan) sheet.getRange(rowIdx, 5).setValue(data.tanggalPenetapan);
+        if (data.tipeTandaTangan) sheet.getRange(rowIdx, 6).setValue(sanitizeSheetCell_(data.tipeTandaTangan));
         if (data.pejabatPenandatangan) sheet.getRange(rowIdx, 7).setValue(sanitizeSheetCell_(data.pejabatPenandatangan));
         if (data.tingkatKeamanan) sheet.getRange(rowIdx, 9).setValue(sanitizeSheetCell_(data.tingkatKeamanan));
         if (data.lokasiPenyimpanan) sheet.getRange(rowIdx, 10).setValue(sanitizeSheetCell_(data.lokasiPenyimpanan));
-        if (data.tanggalPenetapan) sheet.getRange(rowIdx, 5).setValue(data.tanggalPenetapan);
         SpreadsheetApp.flush();
         return { success: true, updated: targetNo };
       }
@@ -2010,7 +2028,12 @@ function handleUploadDraftDrive(data) {
 
     let existingFile = null;
     if (data.existingFileId) {
-      try { existingFile = DriveApp.getFileById(data.existingFileId); } catch(e) {}
+      try {
+        const cand = DriveApp.getFileById(data.existingFileId);
+        if (isFileInsideRootHierarchy_(cand, rootId)) {
+          existingFile = cand;
+        }
+      } catch(e) {}
     }
     if (!existingFile) {
       const files = targetFolder.getFilesByName(fileName);
@@ -2066,7 +2089,9 @@ function handleArchiveFinalDrive(data) {
     if (data.draftFileId) {
       try {
         const oldDraft = DriveApp.getFileById(data.draftFileId);
-        oldDraft.setTrashed(true);
+        if (isFileInsideRootHierarchy_(oldDraft, rootId)) {
+          oldDraft.setTrashed(true);
+        }
       } catch(e) {}
     }
 
@@ -2930,7 +2955,16 @@ export function sanitizeNaskahForSheet(naskah: NaskahDinas): NaskahDinas {
     return file;
   };
 
-  return {
+  const stripAllDataUrl = <T extends { dataUrl?: string } | undefined>(file: T): T => {
+    if (!file) return file;
+    if ('dataUrl' in file && file.dataUrl !== undefined) {
+      const { dataUrl: _omitted, ...rest } = file;
+      return rest as T;
+    }
+    return file;
+  };
+
+  const compact: NaskahDinas = {
     ...naskah,
     drafFile: stripLargeDataUrl(naskah.drafFile),
     riwayatVersi: Array.isArray(naskah.riwayatVersi)
@@ -2944,6 +2978,22 @@ export function sanitizeNaskahForSheet(naskah: NaskahDinas): NaskahDinas {
         }))
       : [],
   };
+
+  // Jaga batas keras 50.000 karakter per sel Google Sheets
+  if (JSON.stringify(compact).length > 45000) {
+    return {
+      ...compact,
+      drafFile: stripAllDataUrl(compact.drafFile),
+      riwayatVersi: compact.riwayatVersi.map((v) => stripAllDataUrl(v)),
+      dokumenFinal: stripAllDataUrl(compact.dokumenFinal),
+      riwayatVerifikasi: compact.riwayatVerifikasi.map((rv) => ({
+        ...rv,
+        fileCatatanRevisi: stripAllDataUrl(rv.fileCatatanRevisi),
+      })),
+    };
+  }
+
+  return compact;
 }
 
 /**

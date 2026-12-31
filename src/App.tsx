@@ -671,7 +671,19 @@ export default function App() {
               window.location.hash = '#/login';
               return null;
             }
-            return sanitizeUserForSession(fresh);
+            const nextSafe = sanitizeUserForSession(fresh);
+            const isUnchanged =
+              curr.id === nextSafe.id &&
+              curr.username === nextSafe.username &&
+              curr.nama === nextSafe.nama &&
+              curr.jabatan === nextSafe.jabatan &&
+              curr.unitKerja === nextSafe.unitKerja &&
+              curr.role === nextSafe.role &&
+              curr.nip === nextSafe.nip &&
+              curr.lingkupVerifikasi === nextSafe.lingkupVerifikasi &&
+              curr.statusAktif === nextSafe.statusAktif &&
+              (curr.allowedTabs || []).join(',') === (nextSafe.allowedTabs || []).join(',');
+            return isUnchanged ? curr : nextSafe;
           });
         }
 
@@ -904,6 +916,12 @@ export default function App() {
     };
   }, [currentUser]);
 
+  // Ref to track latest userList so session expiry interval never gets starved by polling
+  const userListRef = useRef<UserProfile[]>(userList);
+  useEffect(() => {
+    userListRef.current = userList;
+  }, [userList]);
+
   // Pemantauan Kedaluwarsa Sesi (Idle 30 menit & Maksimal 8 jam) + Aktivitas Pengguna
   useEffect(() => {
     if (!currentUser) return;
@@ -929,7 +947,7 @@ export default function App() {
     activityEvents.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
 
     const expiryCheckInterval = window.setInterval(() => {
-      const check = readValidSession(userList);
+      const check = readValidSession(userListRef.current);
       if (!check.user) {
         handleLogout(check.expiredReason || 'Sesi login Anda telah kedaluwarsa. Silakan masuk kembali.');
       }
@@ -939,7 +957,7 @@ export default function App() {
       activityEvents.forEach((evt) => window.removeEventListener(evt, handleActivity));
       window.clearInterval(expiryCheckInterval);
     };
-  }, [currentUser, userList]);
+  }, [currentUser?.id, currentUser?.username]);
 
   const resetSensitiveTransientState = () => {
     setSelectedForRevisi(null);
@@ -2223,6 +2241,40 @@ export default function App() {
         if (Array.isArray(res.userList) && res.userList.length > 0) {
           setUserList(res.userList);
           saveStoredUserList(res.userList);
+          setCurrentUser((curr) => {
+            if (!curr) return null;
+            const fresh = res.userList!.find(
+              (u) => u.id === curr.id || u.username.toLowerCase() === curr.username.toLowerCase()
+            );
+            if (!fresh) {
+              if (curr.role !== 'ADMIN') {
+                clearAuthSessionStorage();
+                setSessionExpiredMessage('Akun Anda tidak lagi terdaftar di database pengguna.');
+                window.location.hash = '#/login';
+                return null;
+              }
+              return curr;
+            }
+            if (fresh.statusAktif === false) {
+              clearAuthSessionStorage();
+              setSessionExpiredMessage('Akun Anda telah dinonaktifkan oleh Administrator.');
+              window.location.hash = '#/login';
+              return null;
+            }
+            const nextSafe = sanitizeUserForSession(fresh);
+            const isUnchanged =
+              curr.id === nextSafe.id &&
+              curr.username === nextSafe.username &&
+              curr.nama === nextSafe.nama &&
+              curr.jabatan === nextSafe.jabatan &&
+              curr.unitKerja === nextSafe.unitKerja &&
+              curr.role === nextSafe.role &&
+              curr.nip === nextSafe.nip &&
+              curr.lingkupVerifikasi === nextSafe.lingkupVerifikasi &&
+              curr.statusAktif === nextSafe.statusAktif &&
+              (curr.allowedTabs || []).join(',') === (nextSafe.allowedTabs || []).join(',');
+            return isUnchanged ? curr : nextSafe;
+          });
         }
         if (res.referensiData && Object.keys(res.referensiData).length > 0) {
           setReferensiData((prev) => {
@@ -2503,7 +2555,10 @@ export default function App() {
     }
   };
 
-  const handleSaveConfig = async (newConfig: AppConfig) => {
+  const handleSaveConfig = async (
+    newConfig: AppConfig,
+    options?: { syncRemote?: boolean }
+  ) => {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       showToast('✕ Hanya Administrator yang berwenang mengubah konfigurasi sistem.');
       return;
@@ -2523,7 +2578,7 @@ export default function App() {
     showToast('✔ Pengaturan aplikasi berhasil disimpan secara lokal.');
 
     // Simpan ke Google Spreadsheet Sheet Pengaturan (termasuk URL Apps Script)
-    if (updated.appsScriptUrl) {
+    if (options?.syncRemote !== false && updated.appsScriptUrl) {
       try {
         const res = await syncSaveSpreadsheetConfig(
           updated,
@@ -2627,16 +2682,36 @@ export default function App() {
   // If NOT logged in, show Login Screen
   if (!currentUser) {
     return (
-      <LoginScreen
-        userList={userList}
-        onLoginSuccess={handleLoginSuccess}
-        config={config}
-        onSyncUsers={handleManualSyncUsers}
-        isSyncingUsers={isSyncingUsers}
-        onOpenSetupDatabase={() => setShowSetupDatabase(true)}
-        onUpgradeUserPassword={handleUpgradeUserPassword}
-        sessionExpiredMessage={sessionExpiredMessage}
-      />
+      <>
+        <LoginScreen
+          userList={userList}
+          onLoginSuccess={handleLoginSuccess}
+          config={config}
+          onSyncUsers={handleManualSyncUsers}
+          isSyncingUsers={isSyncingUsers}
+          onOpenSetupDatabase={() => setShowSetupDatabase(true)}
+          onUpgradeUserPassword={handleUpgradeUserPassword}
+          sessionExpiredMessage={sessionExpiredMessage}
+        />
+        {showSetupDatabase && (
+          <SetupDatabaseModal
+            config={config}
+            currentUser={null}
+            onClose={() => setShowSetupDatabase(false)}
+            onSyncComplete={(syncedSurat, syncedNaskah, syncedUsers) => {
+              setSuratList(syncedSurat);
+              saveStoredSuratList(syncedSurat);
+              setNaskahList(syncedNaskah);
+              saveStoredNaskahList(syncedNaskah);
+              if (syncedUsers && syncedUsers.length > 0) {
+                setUserList(syncedUsers);
+                saveStoredUserList(syncedUsers);
+              }
+            }}
+            onToast={showToast}
+          />
+        )}
+      </>
     );
   }
 

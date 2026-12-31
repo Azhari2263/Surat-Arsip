@@ -112,12 +112,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   // Filtered List
   const filteredUsers = useMemo(() => {
     return userList.filter((u) => {
+      const q = searchTerm.toLowerCase();
       const matchSearch =
-        u.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (u.nama || '').toLowerCase().includes(q) ||
+        (u.username || '').toLowerCase().includes(q) ||
         (u.role !== 'KONSEPTOR' && u.nip && u.nip.includes(searchTerm)) ||
-        u.unitKerja.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.jabatan.toLowerCase().includes(searchTerm.toLowerCase());
+        (u.unitKerja || '').toLowerCase().includes(q) ||
+        (u.jabatan || '').toLowerCase().includes(q);
 
       const matchRole = roleFilter === 'ALL' || u.role === roleFilter;
 
