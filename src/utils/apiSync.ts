@@ -7,6 +7,7 @@ import {
   PegawaiItem,
   ReferensiPedomanData,
   SuratKeluar,
+  SuratStatsSummary,
   UserProfile,
   AktivitasNotifikasi,
   PengaturanItemSpreadsheet,
@@ -2370,9 +2371,16 @@ function getAllData(customSs, requester) {
   // Ambil Data Pegawai yang SUDAH disaring sesuai Tim Kerja akun yang sedang login
   const pegawaiList = isAuthenticatedRequester ? getDataPegawaiForRequester_(ss, authReq) : [];
 
+  // Ringkasan statistik agregat keseluruhan (tanpa detail/identitas surat pengguna lain)
+  // agar bagian Statistik Nomor tetap menampilkan rekap keseluruhan bagi semua role
+  const suratStatsSummary = isAuthenticatedRequester
+    ? computeSuratStatsSummaryGas_(suratList, configRes && configRes.config)
+    : null;
+
   return {
     success: true,
     suratList: isAuthenticatedRequester ? scopedSuratList : [],
+    suratStatsSummary: suratStatsSummary,
     naskahList: isAuthenticatedRequester ? naskahList : [],
     nextNomorRegistrasi: isAuthenticatedRequester ? nextNomorRegistrasi : "",
     arsipList: isAuthenticatedRequester ? scopedArsipList : [],
@@ -2383,6 +2391,67 @@ function getAllData(customSs, requester) {
     configItems: isAdmin ? configRes.items : [],
     referensiData: referensiData,
     activityLogs: filteredLogs
+  };
+}
+
+function computeSuratStatsSummaryGas_(allSurat, configObj) {
+  const list = Array.isArray(allSurat) ? allSurat : [];
+  const currYear = new Date().getFullYear();
+  const baseMulai = (configObj && Number(configObj.nomorBaruMulaiDari) > 0)
+    ? Number(configObj.nomorBaruMulaiDari)
+    : NOMOR_BARU_MULAI_DARI;
+  const startNomor = currYear >= 2027 ? 1 : baseMulai;
+
+  let terisi = 0;
+  let kosong = 0;
+  let maxCurrYear = 0;
+  let maxAnyYear = 0;
+  const byTim = {};
+  const byKode = { B: 0, K: 0, R: 0 };
+  const byBulan = {};
+
+  list.forEach(function(item) {
+    const st = String(item.status || "LENGKAP").trim().toUpperCase();
+    const noUrut = Number(item.nomorUrut || 0);
+    if (noUrut > maxAnyYear) maxAnyYear = noUrut;
+    const yr = extractYearFromSuratRow_(item.nomorSuratLengkap, item.tanggalSurat, item.waktuInput);
+    if (yr === currYear && noUrut > maxCurrYear) maxCurrYear = noUrut;
+
+    if (st === "KOSONG") {
+      kosong++;
+    } else {
+      terisi++;
+      const tim = String(item.timKerja || "").trim();
+      if (tim) {
+        const canon = resolveCanonicalTimKerjaGas_(tim);
+        byTim[canon] = (byTim[canon] || 0) + 1;
+      }
+    }
+
+    const kd = String(item.kodeSurat || "").trim().toUpperCase();
+    if (kd === "B" || kd === "K" || kd === "R") {
+      byKode[kd]++;
+    }
+
+    const bln = String(item.bulan || "").trim();
+    if (bln) {
+      byBulan[bln] = (byBulan[bln] || 0) + 1;
+    }
+  });
+
+  const hasCurrYear = maxCurrYear > 0;
+  const terakhir = hasCurrYear ? maxCurrYear : (currYear >= 2027 ? 0 : Math.max(maxAnyYear, baseMulai - 1));
+  const nextNomor = hasCurrYear ? maxCurrYear + 1 : startNomor;
+
+  return {
+    total: list.length,
+    terisi: terisi,
+    kosong: kosong,
+    terakhir: terakhir,
+    nextNomor: nextNomor,
+    byTim: byTim,
+    byKode: byKode,
+    byBulan: byBulan
   };
 }
 
@@ -3876,6 +3945,7 @@ export async function fetchSpreadsheetData(
 ): Promise<{
   success: boolean;
   suratList?: SuratKeluar[];
+  suratStatsSummary?: SuratStatsSummary | null;
   naskahList?: NaskahDinas[];
   nextNomorRegistrasi?: string;
   arsipList?: ArsipDigitalRecord[];
@@ -4011,6 +4081,10 @@ export async function fetchSpreadsheetData(
               waktuInput: s.waktuInput ? normalizeToDMYHMS(s.waktuInput) : s.waktuInput,
             }))
         : [],
+      suratStatsSummary:
+        json.suratStatsSummary && typeof json.suratStatsSummary === 'object'
+          ? (json.suratStatsSummary as SuratStatsSummary)
+          : null,
       naskahList: Array.isArray(json.naskahList)
         ? json.naskahList.map((n: NaskahDinas) => ({
             ...n,

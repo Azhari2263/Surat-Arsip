@@ -1,28 +1,50 @@
 import React, { useMemo } from 'react';
 import { BarChart3, Users, FileText, CheckCircle2, AlertCircle, PieChart, TrendingUp } from 'lucide-react';
-import { SuratKeluar } from '../types';
+import { SuratKeluar, SuratStatsSummary } from '../types';
 import { TIM_KERJA_OPTIONS, BULAN_LIST } from '../data/bpsClassifications';
 
 interface StatsAnalyticsViewProps {
   suratList: SuratKeluar[];
+  statsSummary?: SuratStatsSummary | null;
 }
 
-export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratList }) => {
+export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({
+  suratList,
+  statsSummary,
+}) => {
+  const totalCount = statsSummary ? statsSummary.total : suratList.length;
+  const totalTerisi = statsSummary
+    ? statsSummary.terisi
+    : suratList.filter((s) => s.status === 'LENGKAP').length;
+  const totalKosong = statsSummary
+    ? statsSummary.kosong
+    : suratList.filter((s) => s.status === 'KOSONG').length;
+
   // Letters per Tim Kerja
   const timStats = useMemo(() => {
     const counts: { [key: string]: number } = {};
     TIM_KERJA_OPTIONS.forEach((t) => (counts[t] = 0));
     counts['Lainnya'] = 0;
 
-    suratList.forEach((item) => {
-      if (item.status === 'LENGKAP' && item.timKerja) {
-        if (counts[item.timKerja] !== undefined) {
-          counts[item.timKerja]++;
+    if (statsSummary && statsSummary.byTim) {
+      Object.entries(statsSummary.byTim).forEach(([tim, cnt]) => {
+        if (counts[tim] !== undefined) {
+          counts[tim] += Number(cnt || 0);
         } else {
-          counts['Lainnya'] = (counts['Lainnya'] || 0) + 1;
+          counts['Lainnya'] = (counts['Lainnya'] || 0) + Number(cnt || 0);
         }
-      }
-    });
+      });
+    } else {
+      suratList.forEach((item) => {
+        if (item.status === 'LENGKAP' && item.timKerja) {
+          if (counts[item.timKerja] !== undefined) {
+            counts[item.timKerja]++;
+          } else {
+            counts['Lainnya'] = (counts['Lainnya'] || 0) + 1;
+          }
+        }
+      });
+    }
 
     const maxCount = Math.max(...Object.values(counts), 1);
 
@@ -31,38 +53,49 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
       .map(([team, count]) => ({
         team,
         count,
-        percent: Math.round((count / (suratList.filter(s => s.status === 'LENGKAP').length || 1)) * 100),
+        percent: Math.round((count / (totalTerisi || 1)) * 100),
         barWidth: Math.round((count / maxCount) * 100),
       }))
       .sort((a, b) => b.count - a.count);
-  }, [suratList]);
+  }, [suratList, statsSummary, totalTerisi]);
 
   // Letters per Kode Surat
   const kodeStats = useMemo(() => {
-    const counts = { B: 0, K: 0, R: 0 };
-    suratList.forEach((s) => {
-      if (counts[s.kodeSurat] !== undefined) counts[s.kodeSurat]++;
-    });
-    const total = suratList.length || 1;
+    const counts = statsSummary?.byKode
+      ? {
+          B: Number(statsSummary.byKode.B || 0),
+          K: Number(statsSummary.byKode.K || 0),
+          R: Number(statsSummary.byKode.R || 0),
+        }
+      : { B: 0, K: 0, R: 0 };
+    if (!statsSummary?.byKode) {
+      suratList.forEach((s) => {
+        if (counts[s.kodeSurat] !== undefined) counts[s.kodeSurat]++;
+      });
+    }
+    const total = totalCount || 1;
     return [
       { kode: 'B', name: 'Biasa', count: counts.B, percent: Math.round((counts.B / total) * 100), color: 'bg-blue-600' },
       { kode: 'K', name: 'Khusus', count: counts.K, percent: Math.round((counts.K / total) * 100), color: 'bg-emerald-600' },
       { kode: 'R', name: 'Rahasia', count: counts.R, percent: Math.round((counts.R / total) * 100), color: 'bg-rose-600' },
     ];
-  }, [suratList]);
+  }, [suratList, statsSummary, totalCount]);
 
   // Monthly Trend
   const monthlyStats = useMemo(() => {
     const counts: { [key: string]: number } = {};
     BULAN_LIST.forEach((b) => (counts[b] = 0));
-    suratList.forEach((s) => {
-      if (s.bulan && counts[s.bulan] !== undefined) counts[s.bulan]++;
-    });
+    if (statsSummary && statsSummary.byBulan) {
+      Object.entries(statsSummary.byBulan).forEach(([bln, cnt]) => {
+        if (counts[bln] !== undefined) counts[bln] += Number(cnt || 0);
+      });
+    } else {
+      suratList.forEach((s) => {
+        if (s.bulan && counts[s.bulan] !== undefined) counts[s.bulan]++;
+      });
+    }
     return BULAN_LIST.map((b) => ({ bulan: b, count: counts[b] })).filter((m) => m.count > 0);
-  }, [suratList]);
-
-  const totalTerisi = suratList.filter((s) => s.status === 'LENGKAP').length;
-  const totalKosong = suratList.filter((s) => s.status === 'KOSONG').length;
+  }, [suratList, statsSummary]);
 
   return (
     <div className="space-y-6">
@@ -75,7 +108,7 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
           </div>
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Surat Diterbitkan</div>
-            <div className="text-2xl font-black text-slate-900 font-mono-tabular mt-0.5">{suratList.length}</div>
+            <div className="text-2xl font-black text-slate-900 font-mono-tabular mt-0.5">{totalCount}</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Register Aktif Surat Keluar</div>
           </div>
         </div>
@@ -88,7 +121,7 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Surat Terisi (Lengkap)</div>
             <div className="text-2xl font-black text-emerald-900 font-mono-tabular mt-0.5">{totalTerisi}</div>
             <div className="text-[11px] text-emerald-600 mt-0.5">
-              {Math.round((totalTerisi / (suratList.length || 1)) * 100)}% dari total arsip
+              {Math.round((totalTerisi / (totalCount || 1)) * 100)}% dari total arsip
             </div>
           </div>
         </div>

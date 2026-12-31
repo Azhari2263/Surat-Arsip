@@ -43,6 +43,17 @@ export interface PegawaiItem {
   timKerja: string;
 }
 
+export interface SuratStatsSummary {
+  total: number;
+  terisi: number;
+  kosong: number;
+  terakhir: number;
+  nextNomor: number;
+  byTim: Record<string, number>;
+  byKode: { B: number; K: number; R: number };
+  byBulan: Record<string, number>;
+}
+
 export interface PengaturanItemSpreadsheet {
   kunci: string;
   nilai: string;

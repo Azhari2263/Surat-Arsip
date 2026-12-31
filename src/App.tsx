@@ -14,6 +14,7 @@ import {
   SubmitResult,
   SubmitSuratPayload,
   SuratKeluar,
+  SuratStatsSummary,
   TipeAktivitas,
   UserProfile,
 } from './types';
@@ -395,6 +396,7 @@ export default function App() {
   const [arsipSheetList, setArsipSheetList] = useState<ArsipDigitalRecord[]>([]);
   const [driveFilesList, setDriveFilesList] = useState<DriveArchiveFile[]>([]);
   const [pegawaiList, setPegawaiList] = useState<PegawaiItem[]>(getStoredPegawaiList);
+  const [suratStatsSummary, setSuratStatsSummary] = useState<SuratStatsSummary | null>(null);
   const [referensiData, setReferensiData] = useState<ReferensiPedomanData>(getStoredReferensiData);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -670,6 +672,9 @@ export default function App() {
           if (Array.isArray(res.pegawaiList)) {
             setPegawaiList(res.pegawaiList);
             saveStoredPegawaiList(res.pegawaiList);
+          }
+          if (res.suratStatsSummary) {
+            setSuratStatsSummary(res.suratStatsSummary);
           }
         }
 
@@ -1033,6 +1038,7 @@ export default function App() {
     clearAuthSessionStorage();
     clearStoredPegawaiList();
     setPegawaiList([]);
+    setSuratStatsSummary(null);
     resetSensitiveTransientState();
     setCurrentUser(null);
     setSessionExpiredMessage(reasonText);
@@ -1060,9 +1066,28 @@ export default function App() {
     showToast(`✔ Beralih peran ke ${safeUser.nama} (${safeUser.jabatan})`);
   };
 
-  // Derived stats for Penomoran
-  const stats = useMemo(() => computeStats(suratList, config), [suratList, config]);
-  const nextNomorBaru = useMemo(() => getNextNomorBaru(suratList, config), [suratList, config]);
+  // Derived stats for Penomoran (rekap keseluruhan bagi semua role, termasuk Konseptor via agregat tanpa detail personal)
+  const localStats = useMemo(() => computeStats(suratList, config), [suratList, config]);
+  const localNextNomorBaru = useMemo(() => getNextNomorBaru(suratList, config), [suratList, config]);
+  const stats = useMemo(
+    () =>
+      currentUser?.role === 'KONSEPTOR' && suratStatsSummary
+        ? {
+            total: suratStatsSummary.total,
+            terisi: suratStatsSummary.terisi,
+            kosong: suratStatsSummary.kosong,
+            terakhir: suratStatsSummary.terakhir,
+          }
+        : localStats,
+    [currentUser?.role, suratStatsSummary, localStats]
+  );
+  const nextNomorBaru = useMemo(
+    () =>
+      currentUser?.role === 'KONSEPTOR' && suratStatsSummary
+        ? suratStatsSummary.nextNomor
+        : localNextNomorBaru,
+    [currentUser?.role, suratStatsSummary, localNextNomorBaru]
+  );
   const emptyList = useMemo(() => suratList.filter((s) => s.status === 'KOSONG'), [suratList]);
 
   // Data pengajuan yang disaring ketat sesuai hak akses role & identitas akun login
@@ -2325,6 +2350,9 @@ export default function App() {
           setPegawaiList(res.pegawaiList);
           saveStoredPegawaiList(res.pegawaiList);
         }
+        if (res.suratStatsSummary) {
+          setSuratStatsSummary(res.suratStatsSummary);
+        }
         if (Array.isArray(res.userList) && res.userList.length > 0) {
           setUserList(res.userList);
           saveStoredUserList(res.userList);
@@ -3174,7 +3202,10 @@ export default function App() {
             )}
 
             {penomoranSubTab === 'stats' && (
-              <StatsAnalyticsView suratList={suratList} />
+              <StatsAnalyticsView
+                suratList={suratList}
+                statsSummary={currentUser.role === 'KONSEPTOR' ? suratStatsSummary : null}
+              />
             )}
 
           </div>
