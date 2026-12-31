@@ -443,7 +443,7 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
         </div>
         <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-xs min-w-0">
           <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Format Standar</div>
-          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-mono-tabular mt-1">100% PDF Standar</div>
+          <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-mono-tabular mt-1">PDF Standar</div>
         </div>
       </div>
 
