@@ -117,67 +117,67 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
       <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-[#0a335a] to-[#0f4c82] text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
+        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-slate-900 via-[#0a335a] to-[#0f4c82] text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20 shrink-0">
               <Database className="w-5 h-5 text-amber-300" />
             </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-bold font-heading">
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-bold font-heading leading-tight">
                 Pusat Pengaturan Database
               </h3>
-              <p className="text-xs text-blue-200">
+              <p className="text-xs text-blue-200 truncate">
                 Integrasi Realtime BPS Kalbar · ID: {config.spreadsheetId.slice(0, 12)}...
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-6 gap-2 pt-2">
+        <div className="flex border-b border-slate-200 bg-slate-50 px-4 sm:px-6 gap-2 pt-2 overflow-x-auto no-scrollbar shrink-0">
           <button
             onClick={() => setActiveTab('setup')}
-            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'setup'
                 ? 'border-[#0f4c82] text-[#0f4c82]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Server className="w-4 h-4" />
+            <Server className="w-4 h-4 shrink-0" />
             <span>Inisialisasi & Sinkronisasi</span>
           </button>
           <button
             onClick={() => setActiveTab('schema')}
-            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'schema'
                 ? 'border-[#0f4c82] text-[#0f4c82]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Table2 className="w-4 h-4" />
+            <Table2 className="w-4 h-4 shrink-0" />
             <span>Skema Struktur Tabel (6 Sheet Terpadu)</span>
           </button>
           <button
             onClick={() => setActiveTab('code')}
-            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+            className={`pb-3 px-3 text-xs sm:text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'code'
                 ? 'border-[#0f4c82] text-[#0f4c82]'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Code2 className="w-4 h-4" />
+            <Code2 className="w-4 h-4 shrink-0" />
             <span>Kode Apps Script Backend</span>
           </button>
         </div>
 
         {/* Tab Content */}
-        <div className="p-6 overflow-y-auto space-y-5 text-slate-700 text-xs sm:text-sm flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-slate-700 text-xs sm:text-sm flex-1">
           
           {/* Status Message Alert */}
           {statusMessage && (
@@ -208,19 +208,19 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
               
               {/* Target Database Info Card */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold text-slate-900 flex items-center gap-2">
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>Database Utama</span>
                   </div>
                   <a
                     href={spreadsheetUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f4c82] hover:text-[#0b3860] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f4c82] hover:text-[#0b3860] hover:underline whitespace-nowrap"
                   >
                     <span>Buka Database</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   </a>
                 </div>
 
@@ -490,7 +490,7 @@ export const SetupDatabaseModal: React.FC<SetupDatabaseModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <span className="text-xs text-slate-500">
             Terhubung ke Database ID:{' '}
             <code className="font-mono font-bold text-slate-700">

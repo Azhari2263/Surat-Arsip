@@ -12,12 +12,12 @@ export const StatsBar: React.FC<StatsBarProps> = ({ stats, nextNomor, onFilterKo
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs">
       <div className="w-full p-3 sm:p-3.5">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 lg:gap-3 items-stretch">
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 lg:gap-3 items-stretch">
           
           {/* Total Surat */}
           <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-blue-100/80 text-[#0f4c82] flex items-center justify-center shrink-0">
-              <FileCheck2 className="w-4.5 h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-blue-100/80 text-[#0f4c82] flex items-center justify-center shrink-0">
+              <FileCheck2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider truncate">Total Surat</div>
@@ -27,8 +27,8 @@ export const StatsBar: React.FC<StatsBarProps> = ({ stats, nextNomor, onFilterKo
 
           {/* Surat Terisi */}
           <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <FileCheck2 className="w-4.5 h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <FileCheck2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-emerald-700 uppercase tracking-wider truncate">Surat Terisi</div>
@@ -46,8 +46,8 @@ export const StatsBar: React.FC<StatsBarProps> = ({ stats, nextNomor, onFilterKo
             }`}
             title={stats.kosong > 0 ? 'Klik untuk melihat nomor kosong' : undefined}
           >
-            <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4.5 h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-amber-800 uppercase tracking-wider flex items-center justify-between gap-1">
@@ -60,8 +60,8 @@ export const StatsBar: React.FC<StatsBarProps> = ({ stats, nextNomor, onFilterKo
 
           {/* Nomor Terakhir */}
           <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
-              <Clock className="w-4.5 h-4.5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-slate-200/80 text-slate-700 flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wider truncate">Nomor Terakhir</div>
@@ -70,9 +70,9 @@ export const StatsBar: React.FC<StatsBarProps> = ({ stats, nextNomor, onFilterKo
           </div>
 
           {/* Antrian Nomor Berikutnya */}
-          <div className="col-span-2 sm:col-span-1 flex items-center gap-2.5 p-2.5 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#0f4c82] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Sparkles className="w-4.5 h-4.5" />
+          <div className="min-[380px]:col-span-2 sm:col-span-1 flex items-center gap-2.5 p-2.5 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0f4c82] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Sparkles className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium text-[#0f4c82] uppercase tracking-wider truncate">Antrian Baru</div>

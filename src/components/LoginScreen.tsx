@@ -281,8 +281,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <p className="font-medium text-slate-300">
           Badan Pusat Statistik Provinsi Kalimantan Barat © 2026
         </p>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          Tim Umum & Humas· Tata Kelola Naskah Dinas & Kearsipan Elektronik
+        <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+          Tim Umum & Humas · Tata Kelola Naskah Dinas & Kearsipan Elektronik
         </p>
       </footer>
     </div>

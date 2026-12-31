@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 lg:gap-3">
           
           {/* Brand Identity */}
-          <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 shrink">
+          <div className="flex items-center gap-2.5 lg:gap-3 w-full lg:w-auto max-w-full min-w-0 shrink">
             <div className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-white p-1 shadow-md flex items-center justify-center shrink-0 border border-white/50">
               <img
                 src="/BPS.png"
@@ -209,7 +209,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Right Controls: Live Sync, Notifications, User Profile, Sync, Admin Settings & Logout */}
-          <div className="flex items-center gap-1.5 xl:gap-2 self-stretch lg:self-auto justify-between lg:justify-end flex-wrap lg:flex-nowrap shrink-0">
+          <div className="flex items-center gap-1.5 xl:gap-2 w-full lg:w-auto justify-between lg:justify-end flex-nowrap shrink-0">
             
             {/* Live Sync Status Indicator Badge */}
             <div
@@ -445,17 +445,18 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               onClick={onLogout}
-              className="h-8.5 inline-flex items-center gap-1.5 px-2.5 lg:px-3 rounded-lg text-xs font-bold text-rose-100 bg-rose-600/30 hover:bg-rose-600/50 active:scale-95 border border-rose-300/30 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8.5 inline-flex items-center gap-1.5 px-2 sm:px-2.5 lg:px-3 rounded-lg text-xs font-bold text-rose-100 bg-rose-600/30 hover:bg-rose-600/50 active:scale-95 border border-rose-300/30 transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               title="Keluar dari akun saat ini"
+              aria-label="Keluar dari akun saat ini"
             >
               <LogOut className="w-3.5 h-3.5 text-rose-200 shrink-0" />
-              <span>Keluar</span>
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </div>
 
         {/* Bottom Row: Role-Filtered Navigation Tabs */}
-        <nav className="mt-2.5 pt-2 border-t border-white/15 flex items-center gap-1 xl:gap-1.5 overflow-x-auto no-scrollbar">
+        <nav className="mt-2.5 pt-2 border-t border-white/15 flex items-center gap-1 xl:gap-1.5 overflow-x-auto no-scrollbar pr-1">
           
           {/* Dashboard (All users) */}
           {currentUser.allowedTabs.includes('dashboard') && (

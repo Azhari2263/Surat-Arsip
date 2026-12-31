@@ -379,16 +379,16 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap self-stretch xl:self-auto xl:justify-end shrink-0">
+        <div className="flex items-center gap-2 flex-wrap w-full xl:w-auto xl:justify-end shrink-0">
           {onSyncArchive && (
             <button
               type="button"
               onClick={onSyncArchive}
               disabled={isSyncing}
-              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+              className="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
               title="Muat ulang daftar arsip dari Database"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#0f4c82] ${isSyncing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#0f4c82] shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? 'Menyinkronkan...' : 'Segarkan Arsip'}</span>
             </button>
           )}
@@ -398,37 +398,37 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
               href={getDriveFolderUrl(config?.googleDriveFolderId)}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0f4c82] border border-blue-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
+              className="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0f4c82] border border-blue-200 font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
               title="Buka Folder Induk Google Drive"
             >
-              <Folder className="w-3.5 h-3.5 text-[#0f4c82]" />
+              <Folder className="w-3.5 h-3.5 text-[#0f4c82] shrink-0" />
               <span>Folder Google Drive</span>
-              <ExternalLink className="w-3 h-3 text-[#0f4c82]" />
+              <ExternalLink className="w-3 h-3 text-[#0f4c82] shrink-0" />
             </a>
           )}
 
           {onOpenUnggahFinalModal && (
             <button
               onClick={handleOpenUploadFlow}
-              className="px-3 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#0a335a] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
+              className="flex-1 sm:flex-none justify-center px-3 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#0a335a] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 shrink-0" />
               <span>Unggah Dokumen Final ke Arsip</span>
             </button>
           )}
 
           <button
             onClick={exportArsipCSV}
-            className="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap justify-center transition-colors"
+            className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap justify-center transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Ekspor CSV</span>
           </button>
         </div>
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs min-w-0">
           <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Arsip Digital</div>
           <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-mono-tabular mt-1">{arsipList.length} Berkas</div>

@@ -521,7 +521,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
               <label className="block text-xs font-bold text-slate-700 mb-2">
                 Kode Surat <span className="text-red-500">*</span>
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {[
                   { kode: 'B' as KodeSuratType, label: 'Biasa', desc: 'Surat Dinas / Rutin', color: 'blue' },
                   { kode: 'K' as KodeSuratType, label: 'Khusus', desc: 'Surat Keputusan / Tugas', color: 'emerald' },
@@ -533,7 +533,7 @@ export const LetterForm: React.FC<LetterFormProps> = ({
                       key={item.kode}
                       type="button"
                       onClick={() => setKodeSurat(item.kode)}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
+                      className={`p-2 sm:p-3 rounded-xl border text-center transition-all cursor-pointer ${
                         isActive
                           ? 'border-[#0f4c82] bg-gradient-to-br from-blue-50 to-indigo-50/60 shadow-xs ring-2 ring-blue-500/15'
                           : 'border-slate-200 bg-white hover:border-slate-300'

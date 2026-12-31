@@ -417,15 +417,15 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           />
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 shrink-0 font-medium">
+        <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 shrink-0 font-medium">
             <Filter className="w-3.5 h-3.5" />
             <span>Status:</span>
           </div>
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-colors cursor-pointer flex-1 sm:flex-none min-w-0"
+            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-colors cursor-pointer w-full sm:w-auto min-w-0"
           >
             <option value="all">Semua Status</option>
             <option value="MENUNGGU_VERIFIKASI">Menunggu Verifikasi</option>
@@ -439,7 +439,7 @@ export const VerifikasiView: React.FC<VerifikasiViewProps> = ({
           <select
             value={filterUnit}
             onChange={(e) => setFilterUnit(e.target.value)}
-            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-colors cursor-pointer flex-1 sm:flex-none min-w-0"
+            className="h-10 text-xs px-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium outline-none focus:border-[#0f4c82] focus:ring-2 focus:ring-[#0f4c82]/20 transition-colors cursor-pointer w-full sm:w-auto min-w-0"
           >
             <option value="all">Semua Unit Kerja</option>
             {unitFilterOptions.map((unit) => (

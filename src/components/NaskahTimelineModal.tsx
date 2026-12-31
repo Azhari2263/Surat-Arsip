@@ -434,7 +434,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-3">
               Tahap Alur Kerja Terpadu
             </span>
-            <div className="grid grid-cols-4 gap-2 relative">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 relative">
               {/* Stage 1 */}
               <div className={`p-2.5 rounded-xl border text-center transition-all ${
                 stepIndex >= 1

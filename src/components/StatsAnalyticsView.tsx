@@ -151,9 +151,9 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
               <span className="text-xs text-slate-400 font-medium">Biasa, Khusus, Rahasia</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 pt-1">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
               {kodeStats.map((k) => (
-                <div key={k.kode} className="p-3 rounded-xl border border-slate-100 bg-slate-50/70 text-center">
+                <div key={k.kode} className="p-2.5 sm:p-3 rounded-xl border border-slate-100 bg-slate-50/70 text-center">
                   <div className="text-2xl font-black font-heading text-slate-900">{k.kode}</div>
                   <div className="text-xs font-bold text-slate-700 mt-0.5">{k.name}</div>
                   <div className="text-sm font-black font-mono-tabular text-[#0f4c82] mt-1.5">{k.count}</div>

@@ -38,18 +38,19 @@ export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsapp
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex items-center bg-[#25d366] hover:bg-[#1ebc57] text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-white/60 pl-3 pr-1.5 py-1.5">
+    <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 flex items-center bg-[#25d366] hover:bg-[#1ebc57] text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 border-2 border-white/60 p-2 sm:pl-3 sm:pr-1.5 sm:py-1.5">
       <a
         href={waUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-1.5 cursor-pointer pr-1.5"
+        className="flex items-center gap-1.5 cursor-pointer sm:pr-1.5"
         title="Hubungi Admin Tata Usaha BPS via WhatsApp"
+        aria-label="Bantuan Admin TU via WhatsApp"
       >
-        <div className="w-4 h-4 flex items-center justify-center shrink-0">
-          <MessageSquare className="w-4 h-4 fill-current" />
+        <div className="w-5 h-5 sm:w-4 sm:h-4 flex items-center justify-center shrink-0">
+          <MessageSquare className="w-4.5 h-4.5 sm:w-4 sm:h-4 fill-current" />
         </div>
-        <span className="font-bold text-xs tracking-wide whitespace-nowrap">
+        <span className="hidden sm:inline font-bold text-xs tracking-wide whitespace-nowrap">
           Bantuan Admin TU
         </span>
       </a>
@@ -60,7 +61,7 @@ export const HelpFloatingButton: React.FC<HelpFloatingButtonProps> = ({ whatsapp
           e.stopPropagation();
           setIsMinimized(true);
         }}
-        className="w-5 h-5 rounded-full bg-black/15 hover:bg-black/30 flex items-center justify-center text-white/90 hover:text-white transition-colors cursor-pointer shrink-0 ml-0.5"
+        className="hidden sm:flex w-5 h-5 rounded-full bg-black/15 hover:bg-black/30 items-center justify-center text-white/90 hover:text-white transition-colors cursor-pointer shrink-0 ml-0.5"
         title="Ciutkan tombol bantuan"
       >
         <X className="w-3 h-3" />

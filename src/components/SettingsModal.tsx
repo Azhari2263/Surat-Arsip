@@ -422,7 +422,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 cursor-pointer"
+            className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 cursor-pointer shrink-0"
           >
             ✕
           </button>
@@ -433,52 +433,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('umum')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'umum'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Database className="w-3.5 h-3.5" />
+            <Database className="w-3.5 h-3.5 shrink-0" />
             <span>Pengaturan Utama & Drive</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('tim')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'tim'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 shrink-0" />
             <span>Tim Kerja & Verifikator ({daftarTimKerja.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'audit'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <History className="w-3.5 h-3.5" />
+            <History className="w-3.5 h-3.5 shrink-0" />
             <span>Audit Penghapusan ({riwayatPenghapusanAudit.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('backup')}
-            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'backup'
                 ? 'bg-[#0f4c82] text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Cadangan & Reset</span>
           </button>
         </div>
@@ -531,15 +531,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-stretch sm:self-auto">
+                <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
                   <button
                     type="button"
                     onClick={handleLoadFromSpreadsheet}
                     disabled={isLoadingSpreadsheet}
-                    className="px-2.5 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold text-[11px] hover:bg-teal-100 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold text-[11px] hover:bg-teal-100 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
                     title="Tarik nilai pengaturan terbaru dari Database"
                   >
-                    <RefreshCw className={`w-3 h-3 ${isLoadingSpreadsheet ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-3 h-3 shrink-0 ${isLoadingSpreadsheet ? 'animate-spin' : ''}`} />
                     <span>Muat dari Database</span>
                   </button>
 
@@ -547,10 +547,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     href={`https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                    className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
                   >
                     <span>Buka Database</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 </div>
               </div>
@@ -578,7 +578,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {/* Apps Script URL */}
                 <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label className="font-bold text-slate-700">
                       URL Google Apps Script Endpoint
                     </label>
@@ -987,16 +987,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="text-[11px] text-slate-500 font-mono-tabular">
+        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+          <div className="text-[11px] text-slate-500 font-mono-tabular leading-snug">
             Peran: <strong className="text-slate-800">{currentUser.jabatan}</strong> ({currentUser.role})
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+              className="px-3 sm:px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50 cursor-pointer whitespace-nowrap"
             >
               Tutup
             </button>
@@ -1005,10 +1005,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={handleSaveToSpreadsheet}
               disabled={isSavingSpreadsheet}
-              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+              className="flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
               title="Simpan & rekam seluruh perubahan ke Database"
             >
-              <Database className="w-3.5 h-3.5" />
+              <Database className="w-3.5 h-3.5 shrink-0" />
               <span>{isSavingSpreadsheet ? 'Menyimpan...' : 'Simpan ke Database'}</span>
             </button>
 
@@ -1018,9 +1018,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 handleSaveLocal();
                 onClose();
               }}
-              className="px-4 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+              className="flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl bg-[#0f4c82] hover:bg-[#1a6bb5] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Save className="w-3.5 h-3.5" />
+              <Save className="w-3.5 h-3.5 shrink-0" />
               <span>Simpan Lokal</span>
             </button>
           </div>
