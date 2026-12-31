@@ -138,9 +138,6 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
             <h2 className="text-lg sm:text-xl lg:text-2xl font-black font-heading tracking-tight leading-snug text-balance">
               Selamat Datang, {currentUser.nama}
             </h2>
-            <p className="text-xs sm:text-[13px] text-blue-100 mt-1 max-w-4xl leading-relaxed">
-              Unit: <strong className="text-amber-300 font-semibold">{currentUser.unitKerja}</strong> · Jabatan: {currentUser.jabatan}. Pantau alur penyusunan naskah dinas, verifikasi mutu tata kearsipan, hingga pengesahan dan penyimpanan arsip digital BPS Provinsi Kalimantan Barat.
-            </p>
           </div>
 
           {/* Role-tailored action buttons */}
@@ -532,9 +529,9 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
                   <div className="text-[10px] font-bold text-teal-800 uppercase tracking-wider">
                     Tahap 04
                   </div>
-                  <h4 className="text-xs font-bold text-teal-950 mt-1">Unggah Final & Arsip Google Drive</h4>
+                  <h4 className="text-xs font-bold text-teal-950 mt-1">Unggah & Arsipkan Surat</h4>
                   <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
-                    Softcopy PDF naskah resmi yang sah diunggah otomatis ke penyimpanan arsip & terdaftar pada lembar ArsipDigital database.
+                    Softcopy PDF naskah yang sah diunggah ke penyimpanan arsip & tercatat pada lembar ArsipDigital database.
                   </p>
                 </div>
                 <div className="mt-3 pt-2 border-t border-teal-200 text-[10px] text-teal-800 font-bold">

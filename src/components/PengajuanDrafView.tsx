@@ -489,7 +489,7 @@ export const PengajuanDrafView: React.FC<PengajuanDrafViewProps> = ({
             Pengajuan Draf Naskah Dinas & Permintaan Nomor Surat
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">
-            Formulir terpadu untuk penyusunan draf naskah dinas, verifikasi mutu tata naskah, otomatisasi penugasan verifikator tim kerja, hingga penerbitan nomor surat keluar resmi BPS Provinsi Kalimantan Barat.
+            Formulir untuk penyusunan draf naskah dinas, verifikasi mutu tata naskah, otomatisasi penugasan verifikator tim kerja, hingga penerbitan nomor surat keluar BPS Provinsi Kalimantan Barat.
           </p>
         </div>
 

@@ -370,11 +370,11 @@ export const ArsipDigitalView: React.FC<ArsipDigitalViewProps> = ({
                 Pusat Penyimpanan Arsip Digital Naskah Dinas
               </h2>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 font-mono-tabular whitespace-nowrap">
-                {arsipList.length} Dokumen Sah
+                {arsipList.length} Dokumen
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
-              Repositori permanen naskah dinas resmi BPS Provinsi Kalimantan Barat tersimpan terorganisir di Google Drive & tercatat di Database.
+              Repositori naskah dinas resmi BPS Provinsi Kalimantan Barat tersimpan di Google Drive & tercatat di Database.
             </p>
           </div>
         </div>
