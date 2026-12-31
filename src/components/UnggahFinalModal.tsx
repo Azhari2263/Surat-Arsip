@@ -266,7 +266,7 @@ export const UnggahFinalModal: React.FC<UnggahFinalModalProps> = ({
               Folder Induk &gt; {extractTahun(tanggalPenetapan)} &gt; {naskah.unitKerja} &gt; {extractBulanFolder(tanggalPenetapan)} &gt; Arsip
             </div>
             <p className="text-[11px] text-slate-500">
-              Dokumen draf akan dipindahkan ke folder <strong>Arsip</strong> resmi, terhubung ke nomor surat dan Sheet ArsipDigital tanpa duplikasi.
+              Dokumen draf akan dipindahkan ke folder <strong>Arsip</strong> resmi, terhubung ke nomor surat dan arsip digital tanpa duplikasi.
             </p>
           </div>
 

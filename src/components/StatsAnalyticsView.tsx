@@ -76,7 +76,7 @@ export const StatsAnalyticsView: React.FC<StatsAnalyticsViewProps> = ({ suratLis
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Surat Diterbitkan</div>
             <div className="text-2xl font-black text-slate-900 font-mono-tabular mt-0.5">{suratList.length}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Register Aktif Sheet Keluar26</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Register Aktif Surat Keluar</div>
           </div>
         </div>
 

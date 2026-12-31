@@ -577,7 +577,7 @@ export const NaskahDashboard: React.FC<NaskahDashboardProps> = ({
               <div className="max-w-md mx-auto">
                 <h4 className="text-sm font-bold text-slate-800">Belum Ada Data Pengajuan untuk Akun Ini</h4>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Data naskah dinas bersumber langsung dari Database sheet NaskahDinas sesuai hak akses akun Anda.
+                  Data naskah dinas bersumber langsung dari Database sesuai hak akses akun Anda.
                 </p>
               </div>
             </div>

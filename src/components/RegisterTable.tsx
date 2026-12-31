@@ -353,12 +353,12 @@ export const RegisterTable: React.FC<RegisterTableProps> = ({
                     <div className="max-w-md mx-auto space-y-1">
                       <p className="font-semibold text-slate-700">
                         {suratList.length === 0
-                          ? 'Belum ada data nomor surat keluar di sheet Keluar26'
+                          ? 'Belum ada data nomor surat keluar'
                           : 'Tidak ada nomor surat yang sesuai dengan filter pencarian.'}
                       </p>
                       <p className="text-xs text-slate-400">
                         {suratList.length === 0
-                          ? `Data murni bersumber dari Database BPS Kalbar (${config?.spreadsheetId ? `${config.spreadsheetId.slice(0, 12)}...` : 'Keluar26'}). Gunakan menu Ambil Nomor Baru atau lakukan sinkronisasi.`
+                          ? 'Data murni bersumber dari Database BPS Kalbar. Gunakan menu Ambil Nomor Baru atau lakukan sinkronisasi.'
                           : 'Coba ubah kata kunci pencarian atau sesuaikan opsi filter tim kerja/status.'}
                       </p>
                     </div>

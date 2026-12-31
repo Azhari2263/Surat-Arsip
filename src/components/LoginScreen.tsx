@@ -69,7 +69,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       if (!matchedUser) {
         setErrorMessage(
-          'Username tidak ditemukan dalam Database. Pastikan akun telah terdaftar aktif pada sheet "Pengguna".'
+          'Username tidak ditemukan dalam Database. Pastikan akun telah terdaftar aktif di Database.'
         );
         setIsAuthenticating(false);
         return;
@@ -85,7 +85,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       if (!matchedUser.password) {
         setErrorMessage(
-          'Kata sandi akun ini belum dikonfigurasi pada sheet "Pengguna". Silakan hubungi Administrator Tata Usaha.'
+          'Kata sandi akun ini belum dikonfigurasi di Database. Silakan hubungi Administrator Tata Usaha.'
         );
         setIsAuthenticating(false);
         return;
@@ -259,16 +259,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <div className="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs">
               <div className="font-bold text-amber-900 flex items-center gap-1.5 mb-1">
                 <AlertCircle className="w-4 h-4 text-amber-700" />
-                <span>Sheet Pengguna Belum Terisi</span>
+                <span>Data Pengguna Belum Terisi</span>
               </div>
               <p className="text-amber-800 leading-relaxed text-[11px]">
-                Sheet "Pengguna" pada Database belum memuat data akun.
+                Database belum memuat data akun pengguna.
               </p>
               <button
                 onClick={onOpenSetupDatabase}
                 className="mt-2 w-full px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors cursor-pointer text-center shadow-xs"
               >
-                Inisialisasi Sheet Database Pengguna
+                Inisialisasi Database Pengguna
               </button>
             </div>
           )}

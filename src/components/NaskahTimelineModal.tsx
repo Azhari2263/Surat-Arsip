@@ -984,7 +984,7 @@ export const NaskahTimelineModal: React.FC<NaskahTimelineModalProps> = ({
                   <p className="text-xs text-slate-600 leading-relaxed">
                     {naskah.nomorSuratDipesan ? (
                       <>
-                        Nomor surat resmi <strong className="font-mono text-[#0f4c82]">{naskah.nomorSuratDipesan}</strong> telah diterbitkan dan terhubung otomatis dengan buku register surat keluar (Sheet Keluar26).
+                        Nomor surat resmi <strong className="font-mono text-[#0f4c82]">{naskah.nomorSuratDipesan}</strong> telah diterbitkan dan terhubung otomatis dengan buku register surat keluar.
                       </>
                     ) : isWaitingNumber ? (
                       <>

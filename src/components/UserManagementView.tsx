@@ -295,13 +295,13 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         <div className="min-w-0 flex-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0f4c82] border border-blue-200/60 mb-2">
             <Database className="w-3.5 h-3.5 text-[#1a6bb5] shrink-0" />
-            <span>Database · Sheet "Pengguna"</span>
+            <span>Database Pengguna</span>
           </div>
           <h2 className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 font-heading leading-snug">
             Pengelolaan Akun Pengguna & Hak Akses
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Seluruh data akun, username, kata sandi, dan hak akses disimpan dan disinkronkan secara langsung ke sheet <strong>Pengguna</strong> pada Database. Tidak ada akun dummy atau hardcode.
+            Seluruh data akun, username, kata sandi, dan hak akses disimpan dan disinkronkan secara langsung ke Database. Tidak ada akun dummy atau hardcode.
           </p>
         </div>
 
@@ -566,7 +566,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   {modalMode === 'add' ? 'Tambah Pengguna Baru' : 'Perbarui Data Pengguna'}
                 </h3>
                 <p className="text-xs text-blue-100">
-                  Data akan langsung disimpan ke sheet <strong>Pengguna</strong> pada Database
+                  Data akan langsung disimpan ke Database
                 </p>
               </div>
               <button
@@ -816,7 +816,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               Hapus Pengguna?
             </h3>
             <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-              Apakah Anda yakin ingin menghapus akun <strong>{deleteCandidate.nama}</strong> (@{deleteCandidate.username})? Data ini akan dihapus secara permanen dari Sheet <strong>Pengguna</strong> pada Database.
+              Apakah Anda yakin ingin menghapus akun <strong>{deleteCandidate.nama}</strong> (@{deleteCandidate.username})? Data ini akan dihapus secara permanen dari Database.
             </p>
 
             {deleteError && (

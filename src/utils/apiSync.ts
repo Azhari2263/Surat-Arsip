@@ -3891,7 +3891,12 @@ export async function syncSaveSpreadsheetConfig(
     },
   ];
 
-  return sendAppsScriptAction('saveConfig', { items, diupdateOleh: actorStr }, newConfig);
+  return sendAppsScriptAction(
+    'saveConfig',
+    { items, diupdateOleh: actorStr },
+    newConfig,
+    actor?.role
+  );
 }
 
 /**

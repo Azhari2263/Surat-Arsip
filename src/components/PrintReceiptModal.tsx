@@ -224,7 +224,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
           </div>
 
           <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-400 text-center">
-            Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: {config.sheetName || 'Keluar26'} · Unit {config.kodeUnit || '6100'}).
+            Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Unit {config.kodeUnit || '6100'}).
           </div>
 
         </div>

@@ -68,6 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<'umum' | 'tim' | 'audit' | 'backup'>('umum');
   const [isSavingSpreadsheet, setIsSavingSpreadsheet] = useState(false);
   const [isLoadingSpreadsheet, setIsLoadingSpreadsheet] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   // General Settings
   const [spreadsheetId, setSpreadsheetId] = useState(config.spreadsheetId);
@@ -125,19 +126,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSaveToSpreadsheet = async () => {
     const updated = handleSaveLocal(undefined, { syncRemote: false });
     if (!updated.appsScriptUrl) {
-      onToast('⚠ URL Google Apps Script belum dikonfigurasi.');
+      const msg = '⚠ URL Google Apps Script belum dikonfigurasi.';
+      setSaveStatus({ type: 'error', text: msg });
+      onToast(msg);
       return;
     }
     setIsSavingSpreadsheet(true);
+    setSaveStatus({ type: 'info', text: 'Menyimpan konfigurasi ke Database...' });
     try {
       const res = await syncSaveSpreadsheetConfig(updated, currentUser);
       if (res.success) {
-        onToast('✔ Seluruh konfigurasi berhasil disimpan ke Database (Sheet Pengaturan)!');
+        const msg = '✔ Seluruh konfigurasi berhasil disimpan ke Database!';
+        setSaveStatus({ type: 'success', text: msg });
+        onToast(msg);
       } else {
-        onToast(`✕ Gagal menyimpan ke Database: ${res.error || 'Terjadi kesalahan'}`);
+        const msg = `✕ Gagal menyimpan ke Database: ${res.error || 'Terjadi kesalahan'}`;
+        setSaveStatus({ type: 'error', text: msg });
+        onToast(msg);
       }
     } catch (err: any) {
-      onToast(`✕ Error koneksi database: ${err.message || String(err)}`);
+      const msg = `✕ Error koneksi database: ${err.message || String(err)}`;
+      setSaveStatus({ type: 'error', text: msg });
+      onToast(msg);
     } finally {
       setIsSavingSpreadsheet(false);
     }
@@ -146,10 +156,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Load directly from Google Spreadsheet Sheet "Pengaturan"
   const handleLoadFromSpreadsheet = async () => {
     if (!appsScriptUrl && !spreadsheetId) {
-      onToast('⚠ URL Google Apps Script atau ID Database belum dikonfigurasi.');
+      const msg = '⚠ URL Google Apps Script atau ID Database belum dikonfigurasi.';
+      setSaveStatus({ type: 'error', text: msg });
+      onToast(msg);
       return;
     }
     setIsLoadingSpreadsheet(true);
+    setSaveStatus({ type: 'info', text: 'Memuat konfigurasi terbaru dari Database...' });
     try {
       const res = await fetchSpreadsheetConfig({
         ...config,
@@ -172,15 +185,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ...config,
           ...c,
           lastConfigUpdate: new Date().toISOString(),
-          updatedBy: 'Database (Sheet Pengaturan)',
+          updatedBy: 'Database',
         };
         onSaveConfig(merged, { syncRemote: false });
-        onToast('✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database Sheet Pengaturan!');
+        const msg = '✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database!';
+        setSaveStatus({ type: 'success', text: msg });
+        onToast(msg);
       } else {
-        onToast(`✕ Gagal memuat: ${res.error || 'Konfigurasi kosong'}`);
+        const msg = `✕ Gagal memuat: ${res.error || 'Konfigurasi kosong'}`;
+        setSaveStatus({ type: 'error', text: msg });
+        onToast(msg);
       }
     } catch (err: any) {
-      onToast(`✕ Gagal terhubung: ${err.message || String(err)}`);
+      const msg = `✕ Gagal terhubung: ${err.message || String(err)}`;
+      setSaveStatus({ type: 'error', text: msg });
+      onToast(msg);
     } finally {
       setIsLoadingSpreadsheet(false);
     }
@@ -360,9 +379,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-900">Database Pengaturan & Konfigurasi</h3>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                  Sheet Pengaturan
-                </span>
               </div>
               <p className="text-xs text-slate-500">Kelola konfigurasi terpusat via Database & Google Drive</p>
             </div>
@@ -430,6 +446,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
+        {/* Inline Status Banner */}
+        {saveStatus && (
+          <div
+            role="status"
+            className={`mt-3 px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 shrink-0 animate-in fade-in duration-150 ${
+              saveStatus.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : saveStatus.type === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                : 'bg-blue-50 border-blue-200 text-blue-800'
+            }`}
+          >
+            {saveStatus.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : saveStatus.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            ) : (
+              <RefreshCw className="w-4 h-4 text-blue-600 shrink-0 animate-spin" />
+            )}
+            <span className="flex-1 leading-snug">{saveStatus.text}</span>
+            <button
+              type="button"
+              onClick={() => setSaveStatus(null)}
+              className="text-current/60 hover:text-current text-sm font-bold px-1 cursor-pointer"
+              aria-label="Tutup pesan status"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto py-4 space-y-4 text-xs">
           
@@ -443,7 +490,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <FileSpreadsheet className="w-5 h-5 text-teal-700 shrink-0" />
                   <div>
                     <div className="font-bold text-teal-900">Database Konfigurasi</div>
-                    <div className="text-[11px] text-teal-700">Sheet: <strong>Pengaturan</strong> · Tersimpan terpusat di Cloud</div>
+                    <div className="text-[11px] text-teal-700">Tersimpan terpusat di Cloud</div>
                   </div>
                 </div>
 
@@ -453,10 +500,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={handleLoadFromSpreadsheet}
                     disabled={isLoadingSpreadsheet}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 font-bold text-[11px] hover:bg-teal-100 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                    title="Tarik nilai pengaturan terbaru dari Sheet Pengaturan"
+                    title="Tarik nilai pengaturan terbaru dari Database"
                   >
                     <RefreshCw className={`w-3 h-3 ${isLoadingSpreadsheet ? 'animate-spin' : ''}`} />
-                    <span>Muat dari Sheet</span>
+                    <span>Muat dari Database</span>
                   </button>
 
                   <a
@@ -465,7 +512,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     rel="noopener noreferrer"
                     className="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                   >
-                    <span>Buka Sheet</span>
+                    <span>Buka Database</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -641,7 +688,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-3 bg-blue-50/80 rounded-xl border border-blue-200 text-slate-700">
                 <div className="font-bold text-[#0f4c82] mb-0.5">Tata Kelola Master Tim Kerja & Verifikator</div>
                 <div className="text-[11px] text-slate-600 leading-relaxed">
-                  Pengaturan ini tersimpan di database Sheet <strong>Pengaturan</strong>. Seluruh opsi dropdown Tim Kerja pada formulir dan verifikator penerima pengajuan bersumber dari daftar ini.
+                  Pengaturan ini tersimpan terpusat di Database. Seluruh opsi dropdown Tim Kerja pada formulir dan verifikator penerima pengajuan bersumber dari daftar ini.
                 </div>
               </div>
 
@@ -898,10 +945,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onClick={handleSaveToSpreadsheet}
               disabled={isSavingSpreadsheet}
               className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
-              title="Simpan & rekam seluruh perubahan ke Sheet Pengaturan di Database"
+              title="Simpan & rekam seluruh perubahan ke Database"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>{isSavingSpreadsheet ? 'Menyimpan...' : 'Simpan ke Sheet Pengaturan'}</span>
+              <span>{isSavingSpreadsheet ? 'Menyimpan...' : 'Simpan ke Database'}</span>
             </button>
 
             <button

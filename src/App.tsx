@@ -2598,7 +2598,9 @@ export default function App() {
     };
     setConfig(updated);
     saveStoredConfig(updated);
-    showToast('✔ Pengaturan aplikasi berhasil disimpan secara lokal.');
+    if (options?.syncRemote !== false) {
+      showToast('✔ Pengaturan aplikasi berhasil disimpan secara lokal.');
+    }
 
     // Simpan ke Google Spreadsheet Sheet Pengaturan (termasuk URL Apps Script)
     if (options?.syncRemote !== false && updated.appsScriptUrl) {
@@ -2609,9 +2611,9 @@ export default function App() {
         );
         lastConfigMutationAtRef.current = Date.now();
         if (res.success) {
-          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Sheet Pengaturan Database!');
+          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Database!');
         } else {
-          showToast(`⚠ Pengaturan lokal tersimpan, namun sync ke Sheet gagal: ${res.error || 'Respon ditolak'}`);
+          showToast(`⚠ Pengaturan lokal tersimpan, namun sinkronisasi ke Database gagal: ${res.error || 'Respon ditolak'}`);
         }
       } catch (err: any) {
         showToast(`⚠ Disimpan lokal (Database offline: ${err.message || 'Gagal tersambung'})`);
@@ -2652,7 +2654,7 @@ export default function App() {
         );
         lastReferensiMutationAtRef.current = Date.now();
         if (!res.success) {
-          const errMsg = res.error || 'Gagal menyimpan data ke sheet ReferensiPedoman Database.';
+          const errMsg = res.error || 'Gagal menyimpan data ke Database.';
           showToast(`✕ Sinkronisasi Database gagal: ${errMsg}`);
           return { success: false, error: errMsg };
         }
@@ -2746,7 +2748,7 @@ export default function App() {
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-slate-950/95 text-white backdrop-blur-md px-4 sm:px-5 py-2.5 rounded-2xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 border border-white/10 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-5 left-1/2 transform -translate-x-1/2 z-[100] max-w-[calc(100vw-2rem)] bg-slate-950/95 text-white backdrop-blur-md px-4 sm:px-5 py-2.5 rounded-2xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 border border-white/10 animate-in fade-in slide-in-from-top-4 duration-200">
           <span
             className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
               toastMessage.startsWith('✕')
@@ -2948,7 +2950,7 @@ export default function App() {
                   }`}
                 >
                   <Table2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Buku Register (Sheet Keluar26)</span>
+                  <span>Buku Register</span>
                   <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-200 text-slate-700">
                     {suratList.length}
                   </span>
@@ -2999,7 +3001,7 @@ export default function App() {
               </div>
 
               <div className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
-                Database: <strong>Keluar26</strong> · Unit: <strong>{config.kodeUnit || '6100'}0</strong>
+                Unit: <strong>{config.kodeUnit || '6100'}0</strong>
               </div>
             </div>
 
@@ -3075,7 +3077,7 @@ export default function App() {
                       </div>
                       <h4 className="font-bold text-slate-800 text-sm">Formulir Nomor Surat Langsung</h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        Gunakan formulir ini untuk penomoran langsung surat keluar (Sheet Keluar26). Untuk alur telaah resmi, gunakan menu <strong>Pengajuan Draf</strong>.
+                        Gunakan formulir ini untuk penomoran langsung surat keluar. Untuk alur telaah resmi, gunakan menu <strong>Pengajuan Draf</strong>.
                       </p>
                     </div>
                   )}

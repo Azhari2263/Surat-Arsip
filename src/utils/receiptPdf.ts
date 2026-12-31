@@ -297,7 +297,6 @@ export function generateReceiptPdfBlob(
   const marginX = 48;
   const contentW = pageW - marginX * 2;
   const unitCode = config.kodeUnit || '6100';
-  const sheetName = config.sheetName || 'Keluar26';
 
   const ops: string[] = [];
 
@@ -511,7 +510,7 @@ export function generateReceiptPdfBlob(
   setStrokeRgb(226, 232, 240);
   drawLine(marginX, 66, pageW - marginX, 66, 0.7);
   drawCenteredText(
-    `Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: ${sheetName} | Unit ${unitCode}).`,
+    `Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Unit ${unitCode}).`,
     centerX,
     52,
     7.8,
@@ -617,7 +616,6 @@ export function buildPrintableReceiptHtml(
   meta?: ReceiptExtraMeta
 ): string {
   const unitCode = escapeHtml(config.kodeUnit || '6100');
-  const sheetName = escapeHtml(config.sheetName || 'Keluar26');
   const rows = buildReceiptRows(surat, meta);
   const rowsHtml = rows
     .map(
@@ -787,7 +785,7 @@ export function buildPrintableReceiptHtml(
       </div>
     </div>
     <div class="footer">
-      Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Sheet: ${sheetName} &middot; Unit ${unitCode}).
+      Lembar ini merupakan bukti elektronik yang sah dari Sistem Nomor Surat Keluar (Unit ${unitCode}).
     </div>
   </div>
 </body>

@@ -436,7 +436,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
       if (!saveRes.success) {
         setTplError(
           tplUploadFile
-            ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Sheet ReferensiPedoman gagal: ${saveRes.error || 'Terjadi kesalahan'}`
+            ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Database gagal: ${saveRes.error || 'Terjadi kesalahan'}`
             : (saveRes.error || 'Gagal menyimpan perubahan ke Database.')
         );
         setIsSavingTemplate(false);
@@ -446,8 +446,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
       setTemplateModalOpen(false);
       onToast(
         tplUploadFile || driveFileId
-          ? `✔ Template "${cleanJudul}" tersimpan di Google Drive & Sheet ReferensiPedoman!`
-          : `✔ Template "${cleanJudul}" berhasil disimpan ke Sheet ReferensiPedoman!`
+          ? `✔ Template "${cleanJudul}" tersimpan di Google Drive & Database!`
+          : `✔ Template "${cleanJudul}" berhasil disimpan ke Database!`
       );
     } catch (err: any) {
       setTplError(err?.message || 'Terjadi kesalahan saat menyimpan template.');
@@ -714,7 +714,7 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
       if (!saveRes.success) {
         setHukumError(
           hukumUploadFile
-            ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Sheet ReferensiPedoman gagal: ${saveRes.error || 'Terjadi kesalahan'}`
+            ? `File "${namaFile}" sudah tersimpan di Google Drive, namun penyimpanan ke Database gagal: ${saveRes.error || 'Terjadi kesalahan'}`
             : (saveRes.error || 'Gagal menyimpan perubahan ke Database.')
         );
         setIsSavingHukum(false);
@@ -724,8 +724,8 @@ export const PedomanReferensiView: React.FC<PedomanReferensiViewProps> = ({
       setHukumModalOpen(false);
       onToast(
         hukumUploadFile || driveFileId
-          ? `✔ Dokumen "${cleanJudul}" tersimpan di Google Drive & Sheet ReferensiPedoman!`
-          : `✔ Dasar hukum "${cleanJudul}" berhasil disimpan ke Sheet ReferensiPedoman!`
+          ? `✔ Dokumen "${cleanJudul}" tersimpan di Google Drive & Database!`
+          : `✔ Dasar hukum "${cleanJudul}" berhasil disimpan ke Database!`
       );
     } catch (err: any) {
       setHukumError(err?.message || 'Terjadi kesalahan saat menyimpan dokumen hukum.');
