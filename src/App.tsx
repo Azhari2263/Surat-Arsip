@@ -523,6 +523,7 @@ export default function App() {
   const serverNextNomorRef = useRef<string | undefined>(undefined);
   const lastReferensiMutationAtRef = useRef<number>(0);
   const lastConfigMutationAtRef = useRef<number>(0);
+  const configSaveInFlightRef = useRef<boolean>(false);
   const pendingLocalNaskahRef = useRef<Map<string, PendingNaskahEntry>>(new Map());
   const issuingNaskahIdsRef = useRef<Set<string>>(new Set());
 
@@ -587,10 +588,11 @@ export default function App() {
           serverNextNomorRef.current = res.nextNomorRegistrasi;
         }
 
-        // Remote Config Auto-Sync (hanya gabungkan kunci bernilai valid & tidak menimpa simpan lokal yang lebih baru)
+        // Remote Config Auto-Sync (hanya gabungkan kunci bernilai valid & tidak menimpa simpan lokal yang sedang berjalan/lebih baru)
         if (
           res.remoteConfig &&
           Object.keys(res.remoteConfig).length > 0 &&
+          !configSaveInFlightRef.current &&
           syncStartedAt >= lastConfigMutationAtRef.current
         ) {
           setConfig((prev) => {
@@ -609,6 +611,18 @@ export default function App() {
             if (rc.pemetaanVerifikator && Object.keys(rc.pemetaanVerifikator).length > 0) safeRemote.pemetaanVerifikator = rc.pemetaanVerifikator;
             if (rc.lastConfigUpdate) safeRemote.lastConfigUpdate = rc.lastConfigUpdate;
             if (rc.updatedBy) safeRemote.updatedBy = rc.updatedBy;
+
+            const hasActualChange = (Object.keys(safeRemote) as (keyof AppConfig)[]).some((k) => {
+              if (k === 'lastConfigUpdate' || k === 'updatedBy') return false;
+              const prevVal = prev[k];
+              const nextVal = safeRemote[k];
+              if (typeof prevVal === 'object' || typeof nextVal === 'object') {
+                return JSON.stringify(prevVal) !== JSON.stringify(nextVal);
+              }
+              return prevVal !== nextVal;
+            });
+            if (!hasActualChange) return prev;
+
             const merged = { ...prev, ...safeRemote };
             saveStoredConfig(merged);
             return merged;
@@ -2580,11 +2594,12 @@ export default function App() {
 
   const handleSaveConfig = async (
     newConfig: AppConfig,
-    options?: { syncRemote?: boolean }
-  ) => {
+    options?: { syncRemote?: boolean; silentToast?: boolean }
+  ): Promise<{ success: boolean; error?: string }> => {
     if (!currentUser || currentUser.role !== 'ADMIN') {
-      showToast('✕ Hanya Administrator yang berwenang mengubah konfigurasi sistem.');
-      return;
+      const msg = 'Hanya Administrator yang berwenang mengubah konfigurasi sistem.';
+      if (!options?.silentToast) showToast(`✕ ${msg}`);
+      return { success: false, error: msg };
     }
     lastConfigMutationAtRef.current = Date.now();
     const normalizedUrl = newConfig.appsScriptUrl?.trim()
@@ -2598,25 +2613,43 @@ export default function App() {
     };
     setConfig(updated);
     saveStoredConfig(updated);
-    if (options?.syncRemote !== false) {
+    if (options?.syncRemote !== false && !options?.silentToast) {
       showToast('✔ Pengaturan aplikasi berhasil disimpan secara lokal.');
     }
 
-    // Simpan ke Google Spreadsheet Sheet Pengaturan (termasuk URL Apps Script)
-    if (options?.syncRemote !== false && updated.appsScriptUrl) {
-      try {
-        const res = await syncSaveSpreadsheetConfig(
-          updated,
-          currentUser ? { nama: currentUser.nama, role: currentUser.role } : undefined
-        );
-        lastConfigMutationAtRef.current = Date.now();
-        if (res.success) {
-          showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Database!');
-        } else {
-          showToast(`⚠ Pengaturan lokal tersimpan, namun sinkronisasi ke Database gagal: ${res.error || 'Respon ditolak'}`);
+    let remoteResult: { success: boolean; error?: string } = { success: true };
+
+    // Simpan ke Database Pengaturan (termasuk URL Apps Script)
+    if (options?.syncRemote !== false) {
+      if (!updated.appsScriptUrl) {
+        remoteResult = { success: false, error: 'URL Google Apps Script belum dikonfigurasi.' };
+      } else {
+        configSaveInFlightRef.current = true;
+        try {
+          const res = await syncSaveSpreadsheetConfig(
+            updated,
+            currentUser ? { nama: currentUser.nama, role: currentUser.role } : undefined
+          );
+          if (res.success) {
+            remoteResult = { success: true };
+            if (!options?.silentToast) {
+              showToast('✔ Pengaturan & URL Apps Script berhasil disimpan ke Database!');
+            }
+          } else {
+            remoteResult = { success: false, error: res.error || 'Respon ditolak' };
+            if (!options?.silentToast) {
+              showToast(`⚠ Pengaturan lokal tersimpan, namun sinkronisasi ke Database gagal: ${remoteResult.error}`);
+            }
+          }
+        } catch (err: any) {
+          remoteResult = { success: false, error: err.message || 'Gagal tersambung' };
+          if (!options?.silentToast) {
+            showToast(`⚠ Disimpan lokal (Database offline: ${remoteResult.error})`);
+          }
+        } finally {
+          lastConfigMutationAtRef.current = Date.now();
+          configSaveInFlightRef.current = false;
         }
-      } catch (err: any) {
-        showToast(`⚠ Disimpan lokal (Database offline: ${err.message || 'Gagal tersambung'})`);
       }
     }
 
@@ -2628,6 +2661,8 @@ export default function App() {
       tipeAktivitas: 'PENGATURAN_UPDATE',
       targetRoles: ['ADMIN'],
     });
+
+    return remoteResult;
   };
 
   const handleSaveReferensiData = async (

@@ -1163,9 +1163,9 @@ function getConfigData(customSs) {
 
   const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
   data.forEach(function(r) {
-    if (r[0]) {
+    if (r[0] !== null && r[0] !== undefined && String(r[0]).trim() !== "") {
       const k = String(r[0]).trim();
-      const v = String(r[1] || "");
+      const v = (r[1] === null || r[1] === undefined) ? "" : String(r[1]).trim();
       result.config[k] = v;
       result.items.push({
         kunci: k,
@@ -1200,15 +1200,24 @@ function saveConfigData(payload, customSs) {
     const items = [];
 
     if (rawItems.length > 0) {
-      rawItems.forEach(function(it) { items.push(it); });
+      rawItems.forEach(function(it) {
+        if (it && String(it.kunci || "").trim()) {
+          items.push({
+            kunci: String(it.kunci).trim(),
+            nilai: (it.nilai === null || it.nilai === undefined) ? "" : String(it.nilai),
+            kategori: it.kategori || "Aplikasi",
+            deskripsi: it.deskripsi || ""
+          });
+        }
+      });
     } else if (typeof payload === "object") {
       for (const key in payload) {
-        if (key !== "action" && key !== "spreadsheetId" && key !== "diupdateOleh" && key !== "actor") {
+        if (key !== "action" && key !== "spreadsheetId" && key !== "diupdateOleh" && key !== "actor" && key !== "requesterRole") {
           let valStr = payload[key];
           if (typeof valStr === "object") valStr = JSON.stringify(valStr);
           items.push({
-            kunci: key,
-            nilai: String(valStr),
+            kunci: String(key).trim(),
+            nilai: (valStr === null || valStr === undefined) ? "" : String(valStr),
             kategori: "Aplikasi",
             deskripsi: "Pengaturan " + key,
             waktuUpdate: now,
@@ -1220,32 +1229,40 @@ function saveConfigData(payload, customSs) {
 
     if (sheet.getLastRow() <= 1) {
       items.forEach(function(item) {
-        sheet.appendRow([item.kunci, item.nilai, item.kategori || "Aplikasi", item.deskripsi || "", now, actor]);
+        const nextRow = sheet.getLastRow() + 1;
+        sheet.getRange(nextRow, 1, 1, 6).setValues([[item.kunci, "", item.kategori || "Aplikasi", item.deskripsi || "", now, actor]]);
+        sheet.getRange(nextRow, 2).setNumberFormat("@").setValue(String(item.nilai));
       });
       SpreadsheetApp.flush();
-      return { success: true, count: items.length };
+      return { success: true, count: items.length, updatedAt: now, updatedBy: actor };
     }
 
     const lastRow = sheet.getLastRow();
-    const existingKeys = sheet.getRange(2, 1, lastRow - 1, 1).getValues().map(function(r) { return String(r[0]).trim(); });
+    const existingKeys = sheet.getRange(2, 1, lastRow - 1, 1).getValues().map(function(r) {
+      return String(r[0] || "").trim().toLowerCase();
+    });
 
     items.forEach(function(item) {
-      const idx = existingKeys.indexOf(item.kunci);
+      const cleanKey = String(item.kunci || "").trim();
+      if (!cleanKey) return;
+      const idx = existingKeys.indexOf(cleanKey.toLowerCase());
       if (idx !== -1) {
         const rowNum = idx + 2;
-        sheet.getRange(rowNum, 2).setValue(item.nilai);
+        sheet.getRange(rowNum, 2).setNumberFormat("@").setValue(String(item.nilai));
         if (item.kategori) sheet.getRange(rowNum, 3).setValue(item.kategori);
         if (item.deskripsi) sheet.getRange(rowNum, 4).setValue(item.deskripsi);
         sheet.getRange(rowNum, 5).setValue(now);
         sheet.getRange(rowNum, 6).setValue(actor);
       } else {
-        sheet.appendRow([item.kunci, item.nilai, item.kategori || "Aplikasi", item.deskripsi || "", now, actor]);
-        existingKeys.push(item.kunci);
+        const nextRow = sheet.getLastRow() + 1;
+        sheet.getRange(nextRow, 1, 1, 6).setValues([[cleanKey, "", item.kategori || "Aplikasi", item.deskripsi || "", now, actor]]);
+        sheet.getRange(nextRow, 2).setNumberFormat("@").setValue(String(item.nilai));
+        existingKeys.push(cleanKey.toLowerCase());
       }
     });
 
     SpreadsheetApp.flush();
-    return { success: true, count: items.length };
+    return { success: true, count: items.length, updatedAt: now, updatedBy: actor };
   });
 }
 
@@ -3442,7 +3459,7 @@ export async function fetchSpreadsheetData(
       } else if (discoveredUrl && isValidAppsScriptUrl(discoveredUrl)) {
         cleanRemote.appsScriptUrl = normalizeAppsScriptUrl(discoveredUrl);
       }
-      if (c.nomorBaruMulaiDari && !isNaN(Number(c.nomorBaruMulaiDari))) {
+      if (c.nomorBaruMulaiDari !== undefined && String(c.nomorBaruMulaiDari).trim() !== '' && !isNaN(Number(c.nomorBaruMulaiDari))) {
         cleanRemote.nomorBaruMulaiDari = Number(c.nomorBaruMulaiDari);
       }
       if (c.kodeUnit && String(c.kodeUnit).trim()) {
@@ -3451,13 +3468,16 @@ export async function fetchSpreadsheetData(
       if (c.whatsappAdmin && String(c.whatsappAdmin).trim()) {
         cleanRemote.whatsappAdmin = String(c.whatsappAdmin).trim();
       }
-      if (c.enableMondayRule !== undefined && c.enableMondayRule !== '') {
-        cleanRemote.enableMondayRule = String(c.enableMondayRule) !== 'false';
+      if (c.enableMondayRule !== undefined && c.enableMondayRule !== null && String(c.enableMondayRule).trim() !== '') {
+        const b = String(c.enableMondayRule).trim().toLowerCase();
+        if (b === 'true' || b === 'false' || b === '1' || b === '0' || b === 'ya' || b === 'tidak') {
+          cleanRemote.enableMondayRule = b === 'true' || b === '1' || b === 'ya';
+        }
       }
       if (c.googleDriveFolderId && String(c.googleDriveFolderId).trim()) {
         cleanRemote.googleDriveFolderId = String(c.googleDriveFolderId).trim();
       }
-      if (c.syncIntervalSeconds && !isNaN(Number(c.syncIntervalSeconds))) {
+      if (c.syncIntervalSeconds !== undefined && String(c.syncIntervalSeconds).trim() !== '' && !isNaN(Number(c.syncIntervalSeconds))) {
         cleanRemote.syncIntervalSeconds = Number(c.syncIntervalSeconds);
       }
       if (c.lastConfigUpdate) {
@@ -3689,7 +3709,7 @@ export async function fetchSpreadsheetConfig(
       } else if (discoveredUrl && isValidAppsScriptUrl(discoveredUrl)) {
         parsedConfig.appsScriptUrl = normalizeAppsScriptUrl(discoveredUrl);
       }
-      if (c.nomorBaruMulaiDari && !isNaN(Number(c.nomorBaruMulaiDari))) {
+      if (c.nomorBaruMulaiDari !== undefined && String(c.nomorBaruMulaiDari).trim() !== '' && !isNaN(Number(c.nomorBaruMulaiDari))) {
         parsedConfig.nomorBaruMulaiDari = Number(c.nomorBaruMulaiDari);
       }
       if (c.kodeUnit && String(c.kodeUnit).trim()) {
@@ -3698,13 +3718,16 @@ export async function fetchSpreadsheetConfig(
       if (c.whatsappAdmin && String(c.whatsappAdmin).trim()) {
         parsedConfig.whatsappAdmin = String(c.whatsappAdmin).trim();
       }
-      if (c.enableMondayRule !== undefined && c.enableMondayRule !== '') {
-        parsedConfig.enableMondayRule = String(c.enableMondayRule) !== 'false';
+      if (c.enableMondayRule !== undefined && c.enableMondayRule !== null && String(c.enableMondayRule).trim() !== '') {
+        const b = String(c.enableMondayRule).trim().toLowerCase();
+        if (b === 'true' || b === 'false' || b === '1' || b === '0' || b === 'ya' || b === 'tidak') {
+          parsedConfig.enableMondayRule = b === 'true' || b === '1' || b === 'ya';
+        }
       }
       if (c.googleDriveFolderId && String(c.googleDriveFolderId).trim()) {
         parsedConfig.googleDriveFolderId = String(c.googleDriveFolderId).trim();
       }
-      if (c.syncIntervalSeconds && !isNaN(Number(c.syncIntervalSeconds))) {
+      if (c.syncIntervalSeconds !== undefined && String(c.syncIntervalSeconds).trim() !== '' && !isNaN(Number(c.syncIntervalSeconds))) {
         parsedConfig.syncIntervalSeconds = Number(c.syncIntervalSeconds);
       }
       parsedConfig.lastConfigUpdate = new Date().toISOString();

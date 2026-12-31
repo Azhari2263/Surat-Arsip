@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Settings,
   ExternalLink,
@@ -32,7 +32,10 @@ import { stripDangerousKeys } from '../utils/securityHelpers';
 
 interface SettingsModalProps {
   config: AppConfig;
-  onSaveConfig: (newConfig: AppConfig, options?: { syncRemote?: boolean }) => void;
+  onSaveConfig: (
+    newConfig: AppConfig,
+    options?: { syncRemote?: boolean; silentToast?: boolean }
+  ) => Promise<{ success: boolean; error?: string } | void> | void;
   onClose: () => void;
   onOpenSetupDatabase?: () => void;
   suratList: SuratKeluar[];
@@ -93,13 +96,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return config.pemetaanVerifikator || DEFAULT_PEMETAAN_VERIFIKATOR;
   });
   const [newTimName, setNewTimName] = useState('');
+  const isDirtyRef = useRef(false);
 
-  // Save handler for local state
-  const handleSaveLocal = (e?: React.FormEvent, options?: { syncRemote?: boolean }) => {
-    if (e) e.preventDefault();
+  // Sinkronkan field form jika config berubah dari Database selama user belum mengedit manual
+  useEffect(() => {
+    if (isDirtyRef.current) return;
+    setSpreadsheetId(config.spreadsheetId);
+    setSheetName(config.sheetName);
+    setNomorBaruMulaiDari(config.nomorBaruMulaiDari);
+    setKodeUnit(config.kodeUnit);
+    setWhatsappAdmin(config.whatsappAdmin);
+    setAppsScriptUrl(config.appsScriptUrl || '');
+    setEnableMondayRule(config.enableMondayRule);
+    setGoogleDriveFolderId(config.googleDriveFolderId || '1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S');
+    setSyncIntervalSeconds(config.syncIntervalSeconds || 10);
+    if (Array.isArray(config.daftarTimKerja) && config.daftarTimKerja.length > 0) {
+      setDaftarTimKerja(config.daftarTimKerja);
+    }
+    if (config.pemetaanVerifikator) {
+      setPemetaanVerifikator(config.pemetaanVerifikator);
+    }
+  }, [config]);
+
+  const buildUpdatedConfig = (): AppConfig => {
     const cleanAppsScriptUrl = appsScriptUrl.trim() ? normalizeAppsScriptUrl(appsScriptUrl) : '';
-
-    const updated: AppConfig = {
+    return {
       ...config,
       spreadsheetId: spreadsheetId.trim(),
       sheetName: sheetName.trim(),
@@ -115,6 +136,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       lastConfigUpdate: new Date().toISOString(),
       updatedBy: `${currentUser.nama} (${currentUser.role})`,
     };
+  };
+
+  // Save handler for local state
+  const handleSaveLocal = (e?: React.FormEvent, options?: { syncRemote?: boolean }) => {
+    if (e) e.preventDefault();
+    const updated = buildUpdatedConfig();
+    isDirtyRef.current = false;
     onSaveConfig(updated, options);
     if (options?.syncRemote !== false) {
       onToast('✔ Pengaturan sistem dan Google Drive berhasil disimpan!');
@@ -122,9 +150,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return updated;
   };
 
-  // Save directly to Google Spreadsheet Sheet "Pengaturan"
+  // Save directly to Database Pengaturan (melalui App.tsx agar terlindung dari race polling)
   const handleSaveToSpreadsheet = async () => {
-    const updated = handleSaveLocal(undefined, { syncRemote: false });
+    const updated = buildUpdatedConfig();
     if (!updated.appsScriptUrl) {
       const msg = '⚠ URL Google Apps Script belum dikonfigurasi.';
       setSaveStatus({ type: 'error', text: msg });
@@ -134,8 +162,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setIsSavingSpreadsheet(true);
     setSaveStatus({ type: 'info', text: 'Menyimpan konfigurasi ke Database...' });
     try {
-      const res = await syncSaveSpreadsheetConfig(updated, currentUser);
+      const maybeRes = await onSaveConfig(updated, { syncRemote: true, silentToast: true });
+      const res =
+        maybeRes && typeof maybeRes === 'object' && 'success' in maybeRes
+          ? maybeRes
+          : await syncSaveSpreadsheetConfig(updated, currentUser);
       if (res.success) {
+        isDirtyRef.current = false;
         const msg = '✔ Seluruh konfigurasi berhasil disimpan ke Database!';
         setSaveStatus({ type: 'success', text: msg });
         onToast(msg);
@@ -187,7 +220,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           lastConfigUpdate: new Date().toISOString(),
           updatedBy: 'Database',
         };
-        onSaveConfig(merged, { syncRemote: false });
+        isDirtyRef.current = false;
+        onSaveConfig(merged, { syncRemote: false, silentToast: true });
         const msg = '✔ Berhasil memuat konfigurasi & URL Apps Script terbaru dari Database!';
         setSaveStatus({ type: 'success', text: msg });
         onToast(msg);
@@ -225,6 +259,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       },
     }));
     setNewTimName('');
+    isDirtyRef.current = true;
     onToast(`✔ Tim kerja "${clean}" ditambahkan ke daftar.`);
   };
 
@@ -233,6 +268,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onToast('⚠ Minimal harus ada 1 Tim Kerja.');
       return;
     }
+    isDirtyRef.current = true;
     setDaftarTimKerja((prev) => prev.filter((t) => t !== tim));
     onToast(`✔ Tim kerja "${tim}" dihapus dari daftar.`);
   };
@@ -240,6 +276,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleUpdateVerifikatorForTim = (tim: string, verifNama: string) => {
     const matched = VERIFIKATOR_OPTIONS.find((v) => v.nama === verifNama);
     if (!matched) return;
+    isDirtyRef.current = true;
     setPemetaanVerifikator((prev) => ({
       ...prev,
       [tim]: {
@@ -528,7 +565,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="text"
                     value={spreadsheetId}
-                    onChange={(e) => setSpreadsheetId(e.target.value)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setSpreadsheetId(e.target.value);
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
                   <p className="text-[11px] text-slate-400 mt-0.5">
@@ -558,7 +598,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="text"
                     value={appsScriptUrl}
-                    onChange={(e) => setAppsScriptUrl(e.target.value)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setAppsScriptUrl(e.target.value);
+                    }}
                     placeholder="https://script.google.com/macros/s/.../exec"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
@@ -572,7 +615,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="text"
                     value={kodeUnit}
-                    onChange={(e) => setKodeUnit(e.target.value)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setKodeUnit(e.target.value);
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-medium text-xs focus:border-[#0f4c82] outline-none"
                   />
                   <p className="text-[11px] text-slate-400 mt-0.5">Standar unit BPS Prov. Kalbar: 6100</p>
@@ -586,7 +632,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="number"
                     value={nomorBaruMulaiDari}
-                    onChange={(e) => setNomorBaruMulaiDari(Number(e.target.value))}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setNomorBaruMulaiDari(Number(e.target.value));
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
                   <p className="text-[11px] text-slate-400 mt-0.5">Urutan antrian minimum penomoran surat</p>
@@ -600,7 +649,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="text"
                     value={whatsappAdmin}
-                    onChange={(e) => setWhatsappAdmin(e.target.value)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setWhatsappAdmin(e.target.value);
+                    }}
                     placeholder="6281253817688"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
@@ -616,7 +668,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     min={5}
                     max={60}
                     value={syncIntervalSeconds}
-                    onChange={(e) => setSyncIntervalSeconds(Number(e.target.value))}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setSyncIntervalSeconds(Number(e.target.value));
+                    }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
                   <p className="text-[11px] text-slate-400 mt-0.5">Waktu jeda polling aktivitas realtime (standar: 10s)</p>
@@ -644,7 +699,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="text"
                     value={googleDriveFolderId}
-                    onChange={(e) => setGoogleDriveFolderId(e.target.value)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setGoogleDriveFolderId(e.target.value);
+                    }}
                     placeholder="1_Xsmp2dafHvoyhXuhS1x1_GkbWDy7i0S"
                     className="w-full px-3 py-2 rounded-lg border border-blue-200 bg-white font-mono text-xs focus:border-[#0f4c82] outline-none"
                   />
@@ -672,7 +730,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="checkbox"
                     checked={enableMondayRule}
-                    onChange={(e) => setEnableMondayRule(e.target.checked)}
+                    onChange={(e) => {
+                      isDirtyRef.current = true;
+                      setEnableMondayRule(e.target.checked);
+                    }}
                     className="sr-only peer"
                   />
                   <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-colors peer-checked:bg-[#0f4c82]"></div>
